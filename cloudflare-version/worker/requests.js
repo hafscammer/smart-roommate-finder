@@ -1,6 +1,7 @@
 import {publicUser,publicProfile,jsonResponse as json} from "./auth.js";
 import {enrich,match} from "./ai.js";
 const TTL=14*86400000;
+const sameGender=(a,b)=>!!a.gender&&!!b.gender&&a.gender===b.gender;
 const live=q=>q.status==="pending"&&Date.now()-q.created_at>TTL?"expired":q.status;
 const pair=(q,a,b)=>(q.from_user===a&&q.to_user===b)||(q.from_user===b&&q.to_user===a);
 const pubReq=(q,me,other,m)=>({id:q.id,status:live(q),at:q.created_at,user:{...publicProfile(other),match:m}});
@@ -11,7 +12,7 @@ export async function handleRequests(request,env,path,meRow){const db=env.roomie
   }
   if(path==="/api/requests"&&request.method==="POST"){
    if(!me.verified)return json({error:"Please verify your email before sending requests."},403);
-   const to=Number(b.to),o=await db.prepare("SELECT id,email,data_json FROM users WHERE id=?").bind(to).first();if(!o||to===me.id)return json({error:"Choose another person."},400);const op=publicUser(o);if((me.blocked||[]).includes(to)||(op.blocked||[]).includes(me.id))return json({error:"You cannot contact this person."},403);const m=match(me,op);if(m.block)return json({error:"You and this person have a dealbreaker conflict."},400);const existing=await db.prepare("SELECT * FROM requests WHERE (from_user=? AND to_user=?) OR (from_user=? AND to_user=?)").bind(me.id,to,to,me.id).all();if((existing.results||[]).some(q=>["pending","accepted"].includes(live(q))))return json({error:"A request already exists."},409);
+   const to=Number(b.to),o=await db.prepare("SELECT id,email,data_json FROM users WHERE id=?").bind(to).first();if(!o||to===me.id)return json({error:"Choose another person."},400);const op=publicUser(o);if((me.blocked||[]).includes(to)||(op.blocked||[]).includes(me.id))return json({error:"You cannot contact this person."},403);if(!sameGender(me,op))return json({error:"RoomieMatch only allows same-gender roommate connections."},403);const m=match({...me,gender_preference:me.gender,gender_preference_custom:0},{...op,gender_preference:op.gender,gender_preference_custom:0});if(m.block)return json({error:"You and this person have a dealbreaker conflict."},400);const existing=await db.prepare("SELECT * FROM requests WHERE (from_user=? AND to_user=?) OR (from_user=? AND to_user=?)").bind(me.id,to,to,me.id).all();if((existing.results||[]).some(q=>["pending","accepted"].includes(live(q))))return json({error:"A request already exists."},409);
    const id=Number((await db.prepare("SELECT COALESCE(MAX(id),0)+1 AS id FROM requests").first()).id),at=Date.now(),demo=to<100,resolveTo=(m.them??m.s)>=50?"accepted":"declined",row={id,from_user:me.id,to_user:to,status:"pending",created_at:at,resolve_at:demo?at+4000:0,resolve_to:resolveTo};await db.prepare("INSERT INTO requests(id,from_user,to_user,status,created_at,data_json) VALUES(?,?,?,?,?,?)").bind(id,me.id,to,"pending",at,JSON.stringify({id,from:me.id,to,status:"pending",at,resolveAt:row.resolve_at,resolveTo})).run();await notify(env,{type:"request",from:publicProfile(meRow)},to);return json({id,from:me.id,to,status:"pending",at},201);
   }
   const m=path.match(/^\/api\/requests\/(\d+)\/respond$/);if(m&&request.method==="POST"){
