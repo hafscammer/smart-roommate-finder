@@ -1,0 +1,53 @@
+name: RoomieMatch validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "cloudflare-version/**"
+      - "ai-service/**"
+      - ".github/workflows/roomiematch-validation.yml"
+  push:
+    branches:
+      - "feature/ai-test-lab-workspace"
+    paths:
+      - "cloudflare-version/**"
+      - "ai-service/**"
+      - ".github/workflows/roomiematch-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  cloudflare:
+    name: Cloudflare syntax and smoke tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cloudflare-version
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: cloudflare-version/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+
+  python-ml:
+    name: Python ML regression tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ai-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: ai-service/requirements.txt
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -v
