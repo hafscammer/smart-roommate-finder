@@ -19,7 +19,7 @@ const route = () => { const [p, a] = (location.hash.slice(1) || "home").split("/
 
 function nav() {
   if (!me) { side.innerHTML = '<div class="brandrow"><div class="logo">RoomieMatch</div><button id="theme-toggle" class="g sm theme-toggle" type="button" data-act="theme">☾</button></div>'; setTheme(document.documentElement.dataset.theme || "light"); return; }
-  const [p] = route(), L = [["home", "Home", "home"], ["discover", "Discover", "search"], ["requests", "Requests", "bell", B.req], ["chat", "Messages", "chat", B.msg], ["profile", "My profile", "user"], ["lab", "AI Lab", "sparkles"]];
+  const [p] = route(), L = [["home", "Home", "home"], ["discover", "Discover", "search"], ["requests", "Requests", "bell", B.req], ["chat", "Messages", "chat", B.msg], ["profile", "My profile", "user"], ["lab", "AI Lab", "sparkles"], ["testlab", "Test Lab", "flask-conical"]];
   side.innerHTML = '<div class="brandrow"><div class="logo">RoomieMatch</div><button id="theme-toggle" class="g sm theme-toggle" type="button" data-act="theme">☾</button></div>' + L.map(([h, l, i, n]) => `<a class="nl ${p === h || (h === "discover" && p === "u") ? "on" : ""}" href="#${h}">${ic(i)}<span>${l}</span>${n ? `<em class="bd">${n}</em>` : ""}</a>`).join("") +
     (AIS ? `<small class="aib" title="Which engine scores your matches">AI: ${esc(AIS.label)}</small>` : "") + `<div class="me">${avatar(me, "sm")}<div><b>${esc(me.name)}</b><br><a href="#" data-act="out"><small>Log out</small></a></div></div>`;
   setTheme(document.documentElement.dataset.theme || "light");
@@ -65,6 +65,21 @@ const views = {
       <section class="pan"><h3>Learning loop</h3><div class="lab-big">${Number(s.n_real || 0).toLocaleString()}</div><b>Real labelled interactions</b><p class="mu">${Number(s.n_profiles || 0).toLocaleString()} synthetic bootstrap profiles · ${Number(s.n_pairs || 0).toLocaleString()} synthetic pairs</p><p class="mu">${Number(s.n_events || 0).toLocaleString()} collaborative events · ${s.training ? "Retraining in progress" : "Model idle"}</p><p class="mu">New Good fit / Not for me feedback is included in the next training run.</p></section></div>
       <section class="pan"><h3>What the current benchmark says</h3><div class="lab-bars"><div><span>Mutual model</span><i><b style="width:${Math.max(0,Math.min(100,(nd.mutual || 0)*100))}%"></b></i><strong>${pct(nd.mutual)}</strong></div><div><span>One-way model</span><i><b style="width:${Math.max(0,Math.min(100,(nd.forward || 0)*100))}%"></b></i><strong>${pct(nd.forward)}</strong></div><div><span>Original rule baseline</span><i><b style="width:${Math.max(0,Math.min(100,(nd.rule || 0)*100))}%"></b></i><strong>${pct(nd.rule)}</strong></div></div><p class="mu">AUC measures pair discrimination; NDCG@5 measures ordering quality in candidate lists. They are different metrics.</p></section>
       <div class="note"><b>Research honesty:</b> ${Number(s.n_real || 0) === 0 ? "The current benchmark is synthetic. These scores are not evidence of real-world roommate prediction accuracy yet." : "Real user labels have entered training. Keep collecting independent test labels and monitor calibration and group-level performance."} Phrase-match evidence for occupation is a deterministic text cue, not a calibrated probability.</div>`;
+  },
+
+  async testlab() {
+    app.innerHTML = `<div class="vb"><div><h2>Test Lab</h2><p class="mu">Probe the live extraction and tag endpoints with controlled descriptions.</p></div><span class="ver">INTERACTIVE QA</span></div>
+      <section class="pan testlab-panel">
+        <div class="row testlab-presets"><span class="lb">Load a test case</span>
+          <button class="g sm" type="button" data-act="test-sample" data-sample="mixed">Mixed lifestyle</button>
+          <button class="g sm" type="button" data-act="test-sample" data-sample="negation">Negation check</button>
+          <button class="g sm" type="button" data-act="test-sample" data-sample="occupation">Occupation context</button>
+        </div>
+        <label for="test-bio">Roommate description</label>
+        <textarea id="test-bio" rows="5" maxlength="1000" placeholder="Write a realistic roommate description (up to 1,000 characters)..."></textarea>
+        <div class="row testlab-actions"><small class="mu" id="test-count">0 / 1000</small><button type="button" data-act="test-run">Run extraction tests</button></div>
+      </section>
+      <div id="test-results" aria-live="polite"><div class="pan"><b>Ready to test</b><p class="mu">Choose a sample or enter your own description. The results will show the live engine response, extracted lifestyle signals, occupation evidence and profile tags.</p></div></div>`;
   },
 
   async verify(token) {
@@ -285,6 +300,47 @@ function banner() {
   b.innerHTML = me && !me.verified ? `<div class="note vb"><span><b>Verify your email</b> to send requests and messages. We sent a link to ${esc(me.email || "your inbox")}.${devLink ? ` <a href="${esc(devLink)}">Dev mode: verify now</a>` : ""}</span><button class="g sm" data-act="resend">Resend email</button></div>` : "";
 }
 
+const LAB_SAMPLES = {
+  mixed: "I'm a night owl and usually work until 2 am. I keep shared spaces tidy and need a quiet home to focus, it's a must. Please no smokers. I'm a non-smoker and I work remotely.",
+  negation: "I do not smoke and I am not a smoker. I don't mind a little mess, but I rarely invite visitors. I have no pets.",
+  occupation: "My brother is a doctor and I hope to become a software engineer one day. I currently study computer science and work part-time as a designer."
+};
+async function runLabTest() {
+  const input = $("#test-bio"), out = $("#test-results"), button = document.querySelector('[data-act="test-run"]');
+  if (!input || !out) return;
+  const bio = input.value.trim();
+  if (bio.length < 8) { toast("Enter at least 8 characters to test.", true); input.focus(); return; }
+  if (button) button.disabled = true;
+  out.innerHTML = '<div class="sk"></div>';
+  const profile = { bio, sleep: 3, clean: 3, guests: 3, noise: 3, smoke: 0, pets: 0, wfh: 0, veg: 0, nosmoke: 0, nopets: 0, profession: "" };
+  try {
+    const [extraction, tagResponse] = await Promise.all([
+      api("/people/extract", "POST", { bio }),
+      api("/people/tags", "POST", profile)
+    ]);
+    const traits = extraction.traits || {}, importance = extraction.importance || {}, flags = extraction.flags || {};
+    const traitNames = { sleep: "Sleep schedule", clean: "Cleanliness", guests: "Guests", noise: "Noise" };
+    const level = n => ({1:"Low",3:"Balanced / not stated",5:"High"})[n] || "Not returned";
+    const traitRows = Object.keys(traitNames).map(k => `<div class="testlab-result-row"><span>${traitNames[k]}</span><b>${level(traits[k])}</b><small class="mu">Importance: ${level(importance[k])}</small></div>`).join("");
+    const flagNames = { smoke:"Smoking", pets:"Pets", wfh:"Works remotely", veg:"Vegetarian", nosmoke:"No-smoker preference", nopets:"No-pets preference" };
+    const flagRows = Object.keys(flagNames).map(k => `<span class="pill ${flags[k] ? "testlab-flag-on" : ""}">${flagNames[k]}: ${flags[k] ? "Yes" : "No"}</span>`).join("");
+    const extractedTags = Array.isArray(extraction.tags) ? extraction.tags : [];
+    const profileTags = Array.isArray(tagResponse) ? tagResponse : [];
+    const evidence = Array.isArray(extraction.occupation_evidence) ? extraction.occupation_evidence : [];
+    out.innerHTML = `<div class="lab-status"><div><b>Analysis completed</b><small class="mu">Extraction engine: ${esc(extraction.engine || "unknown")}</small></div><div><small class="mu">Tag endpoint</small><b>${esc(profileTags.length ? "Returned " + profileTags.length + " tag(s)" : "No confident tags")}</b></div></div>
+      <div class="lab-grid">
+        <section class="pan"><h3>Lifestyle extraction</h3>${traitRows || '<p class="mu">No trait data returned.</p>'}</section>
+        <section class="pan"><h3>Habit and dealbreaker flags</h3><div class="row testlab-flags">${flagRows}</div></section>
+        <section class="pan"><h3>Tags from description reader</h3><div class="testlab-tags">${extractedTags.length ? extractedTags.map(t=>`<span class="chip">${esc(t)}</span>`).join("") : '<span class="mu">No tags returned</span>'}</div><small class="mu">Returned by /people/extract</small></section>
+        <section class="pan"><h3>Tags from profile tag endpoint</h3><div class="testlab-tags">${profileTags.length ? profileTags.map(t=>`<span class="chip">${esc(t)}</span>`).join("") : '<span class="mu">No tags returned</span>'}</div><small class="mu">Returned by /people/tags using neutral structured defaults</small></section>
+      </div>
+      <section class="pan testlab-evidence"><h3>Occupation evidence</h3>${evidence.length ? evidence.map(x=>`<div class="testlab-result-row"><b>${esc(x.label || "Role")}</b><small>${esc(x.text || "")}</small><small class="mu">Phrase evidence: ${Math.round((Number(x.confidence)||0)*100)}% (not a calibrated probability)</small></div>`).join("") : '<p class="mu">No explicit occupation evidence returned. This is preferable to guessing from a relative or future aspiration.</p>'}</section>
+      <p class="mu testlab-disclaimer">This workspace displays actual responses from the currently connected engine. It does not claim model accuracy or mark a case as passed merely because an endpoint responded. Compare outputs against the description and use edge cases to identify regressions.</p>`;
+  } catch (error) {
+    out.innerHTML = `<div class="note"><b>Test request failed</b><p>${esc(error.message || "Unable to reach the analysis endpoints.")}</p></div>`;
+  } finally { if (button) button.disabled = false; }
+}
+
 function go() {
   clearInterval(poll); const [p, a] = route(); document.body.className = me ? "in" : "out"; nav(); banner();
   Promise.resolve(views[p](a)).catch(x => { app.innerHTML = `<div class="empty"><b>Something went wrong</b><p class="mu">${esc(x.message)}</p></div>`; });
@@ -295,6 +351,8 @@ document.addEventListener("click", async e => {
   if (!b) { const c = e.target.closest("[data-go]"); if (c) location.hash = c.dataset.go; return; }
   const a = b.dataset.act, id = b.dataset.id;
   try {
+    if (a === "test-run") { e.preventDefault(); return runLabTest(); }
+    if (a === "test-sample") { e.preventDefault(); const input = $("#test-bio"); if (input) { input.value = LAB_SAMPLES[b.dataset.sample] || ""; const count = $("#test-count"); if (count) count.textContent = input.value.length + " / 1000"; } return; }
     if (a === "theme") { e.preventDefault(); setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"); return; }
     if (a === "mode") { e.preventDefault(); mode = b.dataset.m || (mode === "login" ? "signup" : "login"); return go(); }
     if (a === "out") { e.preventDefault(); setToken(null); disconnect(); me = null; B = { req: 0, msg: 0 }; location.hash = ""; return go(); }
@@ -324,6 +382,7 @@ document.addEventListener("input", e => {
     }
     return;
   }
+  if (e.target.id === "test-bio") { const count = $("#test-count"); if (count) count.textContent = e.target.value.length + " / 1000"; return; }
   const f = e.target.form; if (!f) return;
   if (f.id === "fl") { F = Object.fromEntries([...new FormData(f)].filter(([, v]) => v)); F.sort = F.sort || "match"; clearTimeout(timer); timer = setTimeout(load, 250); }
   if (f.id === "pf") {
