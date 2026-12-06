@@ -359,3 +359,11 @@ textarea{resize:vertical;max-width:100%}
  .mbox{padding:16px}
 }
 @media(prefers-reduced-motion:reduce){.av.has-photo img{animation:none;opacity:1}}
+
+
+/* Interactive Test Lab */
+.testlab-panel{margin:16px 0}.testlab-presets{margin-bottom:8px}.testlab-actions{justify-content:space-between;margin-top:10px}.testlab-actions button{margin-left:auto}
+#test-bio{resize:vertical;min-height:120px}.testlab-flags,.testlab-tags{margin-top:10px}.testlab-flag-on{border-color:var(--pr);color:var(--pr);background:color-mix(in srgb,var(--pr) 9%,var(--card))}
+.testlab-result-row{display:grid;grid-template-columns:minmax(110px,1fr) auto;gap:4px 12px;padding:10px 0;border-top:1px solid var(--bd);align-items:center}
+.testlab-result-row small{grid-column:1/-1;overflow-wrap:anywhere}.testlab-evidence{margin-top:14px}.testlab-disclaimer{font-size:12px;line-height:1.5;margin:12px 2px}
+@media(max-width:560px){.testlab-presets{align-items:stretch}.testlab-presets button{flex:1}.testlab-result-row{grid-template-columns:1fr}.testlab-result-row small{grid-column:auto}}
