@@ -6,7 +6,7 @@ const TTL=14*86400000;
 const nf=()=>json({error:"Profile not found."},404);
 const hidden=(me,o)=> (me.blocked||[]).includes(o.id)||(o.blocked||[]).includes(me.id);
 // Discovery is always same-gender: male users see male profiles and female users see female profiles.
-const genderCompatible=(viewer,candidate)=>!!viewer.gender&&!!candidate.gender&&viewer.gender===candidate.gender;
+export const genderCompatible=(viewer,candidate)=>!!viewer.gender&&!!candidate.gender&&viewer.gender===candidate.gender;
 function rel(me,o,requests){const q=requests.filter(x=>(x.from_user===me.id&&x.to_user===o.id)||(x.from_user===o.id&&x.to_user===me.id)).sort((a,b)=>b.created_at-a.created_at)[0];if(!q)return "";if(q.status==="pending"&&Date.now()-q.created_at>TTL)return "expired";if(q.status!=="pending")return q.status;return q.from_user===me.id?"pending-out":"pending-in";}
 async function getRows(db){const [u,r,f]=await Promise.all([db.prepare("SELECT id,email,data_json FROM users").all(),db.prepare("SELECT id,from_user,to_user,status,created_at,data_json FROM requests").all(),db.prepare("SELECT by_user,target_user,value FROM feedback").all()]);return {users:u.results||[],requests:r.results||[],feedback:f.results||[]};}
 async function decorate(me,rows,requests,feedback,env){
