@@ -2,6 +2,7 @@ import {handleAuth,authenticate,signToken,verifyToken,jsonResponse as json} from
 import {handlePeople} from "./people.js";
 import {handleRequests} from "./requests.js";
 import {handleMessages} from "./messages.js";
+import {handleTaste} from "./taste.js";
 import {forCity} from "./places.js";
 import {aiStatus} from "./ai.js";
 export {RoomHub} from "./hub.js";
@@ -36,7 +37,8 @@ export default {async fetch(request,env){const url=new URL(request.url),path=url
  if(path==="/api/ws/ticket"&&request.method==="POST"){const user=await authenticate(request,env);if(!user)return withHeaders(json({error:"Please log in again."},401));const ticket=await signToken({uid:user.id,scope:"ws",nonce:crypto.randomUUID()},env.JWT_SECRET,30);return withHeaders(json({ticket}));}
  if(path==="/ws"){const ticket=url.searchParams.get("ticket"),p=await verifyToken(ticket||"",env.JWT_SECRET);if(!p||p.scope!=="ws"||!p.uid)return new Response("Unauthorized",{status:401});const stub=env.ROOM_HUB.get(env.ROOM_HUB.idFromName("roomiematch-global"));const headers=new Headers(request.headers);headers.set("x-user-id",String(p.uid));headers.set("x-ticket-id",String(p.nonce||""));return stub.fetch("https://hub.internal/connect",{headers});}
  if(path.startsWith("/api/")){const user=await authenticate(request,env);if(!user)return withHeaders(json({error:"Please log in again."},401));let response;
-  if(path.startsWith("/api/people"))response=await handlePeople(request,env,path,user);
+  if(path.startsWith("/api/taste"))response=await handleTaste(request,env,path,user);
+  else if(path.startsWith("/api/people"))response=await handlePeople(request,env,path,user);
   else if(path.startsWith("/api/requests"))response=await handleRequests(request,env,path,user);
   else if(path.startsWith("/api/messages"))response=await handleMessages(request,env,path,user);
   else if(path.startsWith("/api/admin")){const allowed=String(env.ADMIN_EMAILS||"").split(",").map(x=>x.trim().toLowerCase()).filter(Boolean);if(!allowed.includes(user.email.toLowerCase()))response=json({error:"Admins only."},403);else if(path==="/api/admin/retrain"&&request.method==="POST")response=await retrainPython(env);else response=json({error:"Not found"},404);}
