@@ -31,7 +31,7 @@ export async function handleAuth(request,env,path){const db=env.roomiematch_db,m
   if(!await rateLimit(db,request,"signup",10,3600000))return json({error:"Too many sign-ups from this network. Try again later."},429);
   if(name.length<2)return json({error:"Enter your name."},400);
   if(!["woman","man","nonbinary"].includes(gender))return json({error:"Choose your gender to see compatible roommate suggestions."},400);
-  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))return json({error:"Enter a valid email address."},400);
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return json({error:"Enter a valid email address."},400);
   if(!pwOk(pw))return json({error:"Password needs 8+ characters with a letter and a number."},400);
   if(await db.prepare("SELECT id FROM users WHERE email=?").bind(email).first())return json({error:"That email is already registered. Log in instead."},409);
   const verifyTokenValue=randomSecret(),verifyHash=await sha256(verifyTokenValue),profile={name,age:22,city:"",country:"PK",currency:"PKR",gender:gender==="woman"?"female":gender==="man"?"male":"",gender_preference:"any",area:"",anchor:"",min:30000,max:80000,min_usd:107,max_usd:286,sleep:3,clean:3,guests:3,noise:3,smoke:0,pets:0,nosmoke:0,nopets:0,role:"seeker",type:"room",beds:1,furn:0,bio:"",profession:"",photo:"",w:{sleep:3,clean:3,guests:2,noise:2},saved:[],blocked:[],movein:"",stay:"6",done:0,verified:0,verifyHash,verifyExp:Date.now()+86400000};
