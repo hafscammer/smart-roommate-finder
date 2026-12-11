@@ -948,3 +948,7 @@ body.rm-ready .pitch .logo{animation:rmRise .6s .14s var(--ease-out) backwards}
   .rm-preloader-glow{animation:none!important}
   .rm-shake,#toast.is-bad.rm-toast-pop{animation:none!important}
 }
+
+
+/* Keep the theme switch off authentication screens. */
+body:has(.land) #theme{display:none!important;}
