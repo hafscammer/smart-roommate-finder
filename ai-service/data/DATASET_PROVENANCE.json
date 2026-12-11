@@ -1,0 +1,52 @@
+{
+  "policy": "Ingest only datasets explicitly marked CC0-1.0 or clearly public domain. Public accessibility alone is insufficient. CC-BY, MIT, Apache, share-alike, unclear, or missing dataset licences are not ingested by this workflow.",
+  "external_datasets_ingested": [],
+  "approved_fetch_targets_not_yet_ingested": [
+    {
+      "name": "Dictionary of Titles (1991 transcription)",
+      "license": "CC0-1.0",
+      "url": "https://doi.org/10.7910/DVN/DQW8IP",
+      "planned_use": "Occupation vocabulary expansion only; no first-person occupation labels or roommate outcomes are supplied.",
+      "status": "Not fetched in this build environment; use npm run ai:fetch-data when internet access is available."
+    },
+    {
+      "name": "Civil Comments",
+      "license": "CC0-1.0",
+      "url": "https://huggingface.co/datasets/google/civil_comments",
+      "planned_use": "General toxic/clean text examples for moderation; not roommate-specific. Scam and contact labels remain synthetic/rule-based.",
+      "status": "Not fetched in this build environment; use npm run ai:fetch-data when internet access is available."
+    }
+  ],
+  "excluded_candidates": [
+    {
+      "name": "O*NET Database 31.0",
+      "license": "CC BY 4.0",
+      "reason": "Attribution conditions are outside this project's strict CC0/public-domain-only ingestion policy.",
+      "url": "https://www.onetcenter.org/database.html"
+    },
+    {
+      "name": "Inside Airbnb",
+      "license": "CC BY 4.0",
+      "reason": "Attribution conditions are outside this project's strict CC0/public-domain-only ingestion policy; available listings are also not equivalent to long-term shared-room rents in Pakistan.",
+      "url": "https://insideairbnb.com/get-the-data/"
+    },
+    {
+      "name": "Kaggle roommate preference datasets",
+      "license_status": "Not verified",
+      "reason": "No dataset with both verified CC0/public-domain terms and genuine roommate outcomes was established; not ingested.",
+      "url": "https://www.kaggle.com/datasets"
+    },
+    {
+      "name": "Lifestyle Preferences Dataset",
+      "license": "MIT / unclear provenance for this task",
+      "reason": "Not used as a source of real roommate outcomes.",
+      "url": "https://huggingface.co/datasets/cive202/Lifestyle_Preferences_Dataset"
+    }
+  ],
+  "training_run": {
+    "external_data_training_completed": false,
+    "reason": "The build runtime had no outbound network/DNS access, so the approved sources could be verified but not fetched or used to fit artifacts in this session.",
+    "bootstrap_training": "Existing application retains its synthetic bootstrap training path. Run npm run ai:train:public on a machine with internet access to fetch the CC0 sources and retrain the supported models."
+  },
+  "important_limit": "No suitable verified CC0/public-domain dataset containing consented roommate profiles, preferences, and observed mutual compatibility outcomes was identified. Compatibility, tags, personas, Taste Lab, collaborative filtering, rent estimation, description traits, and smart replies must not be described as trained on external real roommate data."
+}

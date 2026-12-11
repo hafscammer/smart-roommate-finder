@@ -1,0 +1,455 @@
+{
+ "Software developer": [
+  "software developer",
+  "software engineer",
+  "developer",
+  "programmer",
+  "coder",
+  "web developer",
+  "full stack developer",
+  "full-stack developer",
+  "backend developer",
+  "back-end developer",
+  "frontend developer",
+  "front-end developer",
+  "mobile developer",
+  "app developer",
+  "devops engineer",
+  "qa engineer",
+  "game developer",
+  "sysadmin",
+  "system administrator"
+ ],
+ "Data scientist": [
+  "data scientist",
+  "data analyst",
+  "data engineer",
+  "machine learning engineer",
+  "ml engineer",
+  "ai engineer",
+  "statistician"
+ ],
+ "IT support": [
+  "it support",
+  "help desk",
+  "helpdesk",
+  "network engineer",
+  "it technician",
+  "it consultant"
+ ],
+ "Designer": [
+  "designer",
+  "graphic designer",
+  "ux designer",
+  "ui designer",
+  "product designer",
+  "interior designer",
+  "fashion designer",
+  "web designer",
+  "illustrator",
+  "animator"
+ ],
+ "Photographer": [
+  "photographer"
+ ],
+ "Video editor": [
+  "videographer",
+  "video editor",
+  "filmmaker",
+  "cinematographer"
+ ],
+ "Content creator": [
+  "content creator",
+  "youtuber",
+  "influencer",
+  "streamer",
+  "vlogger"
+ ],
+ "Writer": [
+  "writer",
+  "author",
+  "copywriter",
+  "blogger",
+  "content writer",
+  "editor",
+  "novelist"
+ ],
+ "Journalist": [
+  "journalist",
+  "reporter",
+  "news anchor",
+  "correspondent"
+ ],
+ "Musician": [
+  "musician",
+  "singer",
+  "guitarist",
+  "drummer",
+  "pianist",
+  "violinist",
+  "dj",
+  "composer",
+  "music producer"
+ ],
+ "Artist": [
+  "artist",
+  "painter",
+  "sculptor",
+  "tattoo artist"
+ ],
+ "Actor": [
+  "actor",
+  "actress",
+  "stage actor"
+ ],
+ "Engineer": [
+  "engineer",
+  "civil engineer",
+  "mechanical engineer",
+  "electrical engineer",
+  "chemical engineer",
+  "structural engineer",
+  "petroleum engineer",
+  "aerospace engineer",
+  "industrial engineer",
+  "site engineer"
+ ],
+ "Architect": [
+  "architect",
+  "urban planner"
+ ],
+ "Doctor": [
+  "doctor",
+  "physician",
+  "surgeon",
+  "house officer",
+  "medical officer",
+  "general practitioner",
+  "pediatrician",
+  "paediatrician",
+  "cardiologist",
+  "dermatologist",
+  "radiologist",
+  "psychiatrist",
+  "anesthetist",
+  "resident doctor"
+ ],
+ "Medical student": [
+  "medical student",
+  "med student",
+  "mbbs student",
+  "student doctor"
+ ],
+ "Dentist": [
+  "dentist",
+  "orthodontist"
+ ],
+ "Nurse": [
+  "nurse",
+  "registered nurse",
+  "midwife",
+  "nursing assistant"
+ ],
+ "Pharmacist": [
+  "pharmacist",
+  "pharmacy technician",
+  "pharmacy assistant"
+ ],
+ "Physiotherapist": [
+  "physiotherapist",
+  "physical therapist",
+  "physio"
+ ],
+ "Psychologist": [
+  "psychologist",
+  "therapist",
+  "counsellor",
+  "counselor",
+  "psychotherapist"
+ ],
+ "Veterinarian": [
+  "vet",
+  "veterinarian"
+ ],
+ "Medical technician": [
+  "lab technician",
+  "laboratory technician",
+  "medical technologist",
+  "radiographer",
+  "lab assistant"
+ ],
+ "Teacher": [
+  "teacher",
+  "school teacher",
+  "tutor",
+  "instructor",
+  "lecturer",
+  "professor",
+  "teaching assistant",
+  "kindergarten teacher"
+ ],
+ "Researcher": [
+  "researcher",
+  "scientist",
+  "research assistant",
+  "postdoc",
+  "research scholar"
+ ],
+ "Accountant": [
+  "accountant",
+  "auditor",
+  "bookkeeper",
+  "tax consultant",
+  "chartered accountant",
+  "accounts manager"
+ ],
+ "Banker": [
+  "banker",
+  "bank teller",
+  "bank manager",
+  "investment banker",
+  "financial analyst",
+  "bank officer",
+  "loan officer"
+ ],
+ "Marketing specialist": [
+  "marketer",
+  "marketing manager",
+  "marketing executive",
+  "marketing specialist",
+  "seo specialist",
+  "social media manager",
+  "brand manager",
+  "digital marketer",
+  "advertising executive"
+ ],
+ "Sales": [
+  "salesperson",
+  "salesman",
+  "saleswoman",
+  "sales executive",
+  "sales manager",
+  "sales representative",
+  "sales rep",
+  "account manager",
+  "business development"
+ ],
+ "HR": [
+  "hr manager",
+  "hr executive",
+  "recruiter",
+  "human resources",
+  "hr officer"
+ ],
+ "Consultant": [
+  "consultant",
+  "business analyst",
+  "management consultant"
+ ],
+ "Project manager": [
+  "project manager",
+  "product manager",
+  "scrum master",
+  "program manager"
+ ],
+ "Entrepreneur": [
+  "entrepreneur",
+  "business owner",
+  "startup founder",
+  "founder",
+  "self-employed",
+  "self employed",
+  "small business owner"
+ ],
+ "Real estate agent": [
+  "real estate agent",
+  "realtor",
+  "property dealer",
+  "estate agent",
+  "property consultant"
+ ],
+ "Lawyer": [
+  "lawyer",
+  "attorney",
+  "advocate",
+  "paralegal",
+  "legal advisor",
+  "solicitor",
+  "barrister",
+  "legal counsel"
+ ],
+ "Civil servant": [
+  "civil servant",
+  "government employee",
+  "public servant",
+  "government officer"
+ ],
+ "Electrician": [
+  "electrician"
+ ],
+ "Plumber": [
+  "plumber"
+ ],
+ "Mechanic": [
+  "mechanic",
+  "auto mechanic"
+ ],
+ "Carpenter": [
+  "carpenter",
+  "woodworker"
+ ],
+ "Welder": [
+  "welder"
+ ],
+ "Driver": [
+  "driver",
+  "taxi driver",
+  "truck driver",
+  "uber driver",
+  "bus driver",
+  "delivery rider",
+  "courier",
+  "delivery driver",
+  "chauffeur"
+ ],
+ "Pilot": [
+  "pilot",
+  "aviator"
+ ],
+ "Flight attendant": [
+  "flight attendant",
+  "cabin crew",
+  "air hostess"
+ ],
+ "Chef": [
+  "chef",
+  "cook",
+  "sous chef",
+  "baker",
+  "pastry chef",
+  "line cook"
+ ],
+ "Barista": [
+  "barista"
+ ],
+ "Waiter": [
+  "waiter",
+  "waitress"
+ ],
+ "Bartender": [
+  "bartender",
+  "barman",
+  "barmaid"
+ ],
+ "Hotel staff": [
+  "hotel manager",
+  "receptionist",
+  "concierge",
+  "front desk"
+ ],
+ "Security guard": [
+  "security guard",
+  "security officer",
+  "bouncer"
+ ],
+ "Police officer": [
+  "police officer",
+  "policeman",
+  "policewoman",
+  "cop",
+  "police constable"
+ ],
+ "Soldier": [
+  "soldier",
+  "army officer",
+  "military officer",
+  "navy officer"
+ ],
+ "Firefighter": [
+  "firefighter",
+  "fireman"
+ ],
+ "Hairdresser": [
+  "barber",
+  "hairdresser",
+  "hair stylist",
+  "stylist",
+  "beautician",
+  "makeup artist",
+  "beauty therapist"
+ ],
+ "Fitness trainer": [
+  "personal trainer",
+  "fitness trainer",
+  "gym instructor",
+  "fitness coach",
+  "yoga instructor"
+ ],
+ "Farmer": [
+  "farmer",
+  "agronomist"
+ ],
+ "Tailor": [
+  "tailor",
+  "seamstress"
+ ],
+ "Retail": [
+  "cashier",
+  "retail assistant",
+  "shop assistant",
+  "store manager",
+  "sales associate",
+  "shopkeeper"
+ ],
+ "Librarian": [
+  "librarian"
+ ],
+ "Social worker": [
+  "social worker",
+  "caseworker",
+  "ngo worker"
+ ],
+ "Translator": [
+  "translator",
+  "interpreter"
+ ],
+ "Student": [
+  "student",
+  "undergraduate",
+  "undergrad",
+  "postgraduate",
+  "grad student",
+  "graduate student",
+  "phd student",
+  "masters student",
+  "master's student",
+  "bachelor's student",
+  "college student",
+  "university student",
+  "high school student",
+  "pharmacy student",
+  "nursing student",
+  "dental student",
+  "law student"
+ ],
+ "Intern": [
+  "intern",
+  "internship",
+  "trainee",
+  "apprentice"
+ ],
+ "Freelancer": [
+  "freelancer",
+  "freelance"
+ ],
+ "Retired": [
+  "retired"
+ ],
+ "Job seeker": [
+  "job hunting",
+  "job seeker",
+  "looking for work",
+  "between jobs",
+  "unemployed"
+ ]
+}

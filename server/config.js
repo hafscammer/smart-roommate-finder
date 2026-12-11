@@ -9,5 +9,6 @@ module.exports = {
   s3Bucket: env.S3_BUCKET || "", s3Region: env.S3_REGION || "us-east-1", s3PublicUrl: env.S3_PUBLIC_URL || "",
   adminEmails: (env.ADMIN_EMAILS || "").split(",").map(s => s.trim().toLowerCase()).filter(Boolean),
   dbFile: env.DB_FILE || path.join(__dirname, "data", "db.json"), photosDir: env.PHOTOS_DIR || path.join(__dirname, "data", "photos"),
+  demoAutoReply: env.DEMO_AUTOREPLY === "1", // demo users answering chat messages (off by default)
   prod: env.NODE_ENV === "production",
 };

@@ -2,10 +2,44 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>RoomieMatch – Smart Roommate Finder</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap">
-<link rel="stylesheet" href="css/styles.css">
-</head><body class="out">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=20261209a">
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#706fe8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap">
+<link rel="stylesheet" href="css/styles.css?v=20261211b">
+<script>try{var t=localStorage.getItem("rm_theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+</head><body class="out rm-preloading">
+<div id="rm-preloader" class="rm-preloader" role="status" aria-label="Loading RoomieMatch">
+  <div class="rm-preloader-glow" aria-hidden="true"></div>
+  <div class="rm-preloader-grid" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="rm-preloader-stage">
+    <div class="rm-preloader-logo" aria-hidden="true">
+      <svg viewBox="0 0 128 128" width="76" height="76" fill="none">
+        <defs>
+          <linearGradient id="rm-pre-bg" x1="12" y1="8" x2="116" y2="120" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#918fff"/>
+            <stop offset=".58" stop-color="#706fe8"/>
+            <stop offset="1" stop-color="#b77cc4"/>
+          </linearGradient>
+        </defs>
+        <rect class="rm-logo-badge" x="4" y="4" width="120" height="120" rx="34" fill="url(#rm-pre-bg)"/>
+        <path class="rm-logo-arch rm-logo-arch-outer" d="M25 99V61c0-22 17-39 39-39s39 17 39 39v38" stroke="#fff" stroke-width="9" stroke-linecap="round"/>
+        <path class="rm-logo-arch rm-logo-arch-inner" d="M49 99V75c0-13 9-23 21-23s21 10 21 23v24" stroke="#f8dff2" stroke-width="9" stroke-linecap="round"/>
+        <circle class="rm-logo-dot" cx="91" cy="31" r="9" fill="#f4b9df" stroke="#fff" stroke-width="3"/>
+      </svg>
+    </div>
+    <div class="rm-preloader-copy">
+      <div class="rm-preloader-word"><span>Roomie</span><b>Match</b></div>
+      <div class="rm-preloader-sub">Find your kind of home</div>
+    </div>
+    <div class="rm-preloader-bar" aria-hidden="true"><i></i></div>
+  </div>
+</div>
 <div class="shell"><aside id="side"></aside><div class="content"><div id="banner"></div><main id="app"></main></div></div>
+<button id="sidebar-toggle" class="g ic" data-act="sidebar-toggle" aria-label="Collapse sidebar" aria-pressed="false" title="Collapse sidebar"></button>
+<button id="theme" class="g ic" data-act="theme" aria-label="Toggle night mode"></button>
 <div id="toast" role="status" aria-live="polite"></div>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js?v=20261211b"></script>
 </body></html>

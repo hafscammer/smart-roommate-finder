@@ -1,0 +1,580 @@
+{
+  "setup": {
+    "users": 1500,
+    "pairs": 60000,
+    "train_pairs": 29469,
+    "validation_pairs": 590,
+    "test_pairs": 2443,
+    "positive_rate": 0.4,
+    "seed": 7
+  },
+  "models": {
+    "Rule formula (original)": 0.889,
+    "Logistic regression": 0.9247,
+    "Random forest": 0.9399,
+    "Gradient boosting (tuned)": 0.9453
+  },
+  "best_params": {
+    "max_depth": 4,
+    "learning_rate": 0.05,
+    "max_iter": 400
+  },
+  "delta_vs_rule_ci95": [
+    0.0479,
+    0.0653
+  ],
+  "repeated_user_splits_auc": {
+    "mean": 0.9449,
+    "std": 0.0046
+  },
+  "ablation": {
+    "AI-tag overlap": {
+      "auc": 0.9439,
+      "delta": -0.0014
+    },
+    "Description similarity (LSA)": {
+      "auc": 0.9458,
+      "delta": 0.0005
+    },
+    "Commute and distance": {
+      "auc": 0.9271,
+      "delta": -0.0182
+    },
+    "Importance-weighted gaps": {
+      "auc": 0.9437,
+      "delta": -0.0016
+    },
+    "Signed gaps (asymmetry)": {
+      "auc": 0.9465,
+      "delta": 0.0012
+    },
+    "Property fit": {
+      "auc": 0.9449,
+      "delta": -0.0004
+    },
+    "Budget": {
+      "auc": 0.925,
+      "delta": -0.0203
+    }
+  },
+  "calibration": {
+    "ece": 0.0187,
+    "bins": [
+      [
+        0.017619400052730175,
+        0.012282497441146366,
+        977
+      ],
+      [
+        0.14787501181162574,
+        0.14788732394366197,
+        142
+      ],
+      [
+        0.25119456711214333,
+        0.22131147540983606,
+        122
+      ],
+      [
+        0.35196681126090773,
+        0.39166666666666666,
+        120
+      ],
+      [
+        0.4444671973010689,
+        0.3917525773195876,
+        97
+      ],
+      [
+        0.5506143375377921,
+        0.4956521739130435,
+        115
+      ],
+      [
+        0.6546376064435424,
+        0.6111111111111112,
+        126
+      ],
+      [
+        0.7485183131432602,
+        0.8015267175572519,
+        131
+      ],
+      [
+        0.8552088776306636,
+        0.8617886178861789,
+        246
+      ],
+      [
+        0.9495317703589896,
+        0.9673024523160763,
+        367
+      ]
+    ]
+  },
+  "learning_curve": {
+    "0.1": 0.9384,
+    "0.25": 0.9434,
+    "0.5": 0.9434,
+    "1.0": 0.9458
+  },
+  "importance": [
+    [
+      "bud_ratio",
+      0.0474
+    ],
+    [
+      "same_city",
+      0.0427
+    ],
+    [
+      "commute_km",
+      0.0303
+    ],
+    [
+      "area_km",
+      0.0161
+    ],
+    [
+      "d_sleep",
+      0.0133
+    ],
+    [
+      "d_guests",
+      0.011
+    ],
+    [
+      "d_noise",
+      0.0088
+    ],
+    [
+      "d_clean",
+      0.0063
+    ],
+    [
+      "commute_km_rev",
+      0.0049
+    ],
+    [
+      "wd_guests",
+      0.0038
+    ],
+    [
+      "complement",
+      0.0029
+    ],
+    [
+      "tag_jaccard",
+      0.0027
+    ]
+  ],
+  "fairness": {
+    "city=faisalabad": {
+      "n": 734,
+      "auc": 0.942,
+      "calibration_gap": -0.001
+    },
+    "city=islamabad": {
+      "n": 513,
+      "auc": 0.932,
+      "calibration_gap": 0.002
+    },
+    "city=lahore": {
+      "n": 598,
+      "auc": 0.939,
+      "calibration_gap": 0.019
+    },
+    "city=london": {
+      "n": 313,
+      "auc": 0.949,
+      "calibration_gap": -0.015
+    },
+    "city=toronto": {
+      "n": 285,
+      "auc": 0.974,
+      "calibration_gap": -0.006
+    },
+    "role=host": {
+      "n": 1193,
+      "auc": 0.943,
+      "calibration_gap": -0.002
+    },
+    "role=seeker": {
+      "n": 1250,
+      "auc": 0.948,
+      "calibration_gap": 0.007
+    }
+  },
+  "ranking": {
+    "ndcg5": {
+      "rule": 0.8527,
+      "forward": 0.9815,
+      "mutual": 0.9902,
+      "ltr": 0.9905
+    },
+    "choice": "mutual",
+    "test_users": 300,
+    "list_size": 30
+  },
+  "tags": {
+    "micro_f1": 0.9838,
+    "macro_f1": 0.9853,
+    "top_precision": 1.0,
+    "top_coverage": 0.997,
+    "avg_tags_shown": 1.96,
+    "nodesc_precision": 1.0,
+    "nodesc_coverage": 0.97
+  },
+  "text": {
+    "rows": [
+      [
+        "Previous version, development set (48 descriptions)",
+        0.396,
+        0.783,
+        0.667,
+        0.594
+      ],
+      [
+        "Current version, development set (seen while building it)",
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      [
+        "Current version, BLIND test, first look (37 descriptions, scored once)",
+        0.946,
+        0.829,
+        0.571,
+        0.861
+      ],
+      [
+        "Blind test after fixing its misses (no longer independent)",
+        0.973,
+        1.0,
+        1.0,
+        0.987
+      ],
+      [
+        "...rules only",
+        0.865,
+        1.0,
+        1.0,
+        0.937
+      ],
+      [
+        "...ML reader only",
+        0.973,
+        0.486,
+        0.143,
+        0.684
+      ]
+    ],
+    "occupation_unseen_titles": 0.9948
+  },
+  "taste": {
+    "people": 60,
+    "questions": 30,
+    "checkpoints": [
+      0,
+      2,
+      4,
+      6,
+      8,
+      10,
+      15,
+      20,
+      30
+    ],
+    "prior_only_auc": {
+      "mean": 0.5021,
+      "ci95": 0.0354
+    },
+    "strategies": {
+      "random": {
+        "0": {
+          "auc": {
+            "mean": 0.5021,
+            "ci95": 0.0354
+          },
+          "agree": {
+            "mean": 0.5822,
+            "ci95": 0.0301
+          }
+        },
+        "2": {
+          "auc": {
+            "mean": 0.5495,
+            "ci95": 0.0324
+          },
+          "agree": {
+            "mean": 0.5901,
+            "ci95": 0.0357
+          }
+        },
+        "4": {
+          "auc": {
+            "mean": 0.5807,
+            "ci95": 0.0335
+          },
+          "agree": {
+            "mean": 0.6129,
+            "ci95": 0.0334
+          }
+        },
+        "6": {
+          "auc": {
+            "mean": 0.5981,
+            "ci95": 0.0317
+          },
+          "agree": {
+            "mean": 0.6272,
+            "ci95": 0.0322
+          }
+        },
+        "8": {
+          "auc": {
+            "mean": 0.6253,
+            "ci95": 0.0297
+          },
+          "agree": {
+            "mean": 0.6486,
+            "ci95": 0.0304
+          }
+        },
+        "10": {
+          "auc": {
+            "mean": 0.6454,
+            "ci95": 0.0298
+          },
+          "agree": {
+            "mean": 0.6596,
+            "ci95": 0.0318
+          }
+        },
+        "15": {
+          "auc": {
+            "mean": 0.6666,
+            "ci95": 0.028
+          },
+          "agree": {
+            "mean": 0.7034,
+            "ci95": 0.0296
+          }
+        },
+        "20": {
+          "auc": {
+            "mean": 0.6806,
+            "ci95": 0.0258
+          },
+          "agree": {
+            "mean": 0.7083,
+            "ci95": 0.0284
+          }
+        },
+        "30": {
+          "auc": {
+            "mean": 0.6993,
+            "ci95": 0.0259
+          },
+          "agree": {
+            "mean": 0.7438,
+            "ci95": 0.0274
+          }
+        }
+      },
+      "active": {
+        "0": {
+          "auc": {
+            "mean": 0.5021,
+            "ci95": 0.0354
+          },
+          "agree": {
+            "mean": 0.5822,
+            "ci95": 0.0301
+          }
+        },
+        "2": {
+          "auc": {
+            "mean": 0.5492,
+            "ci95": 0.0343
+          },
+          "agree": {
+            "mean": 0.6023,
+            "ci95": 0.0323
+          }
+        },
+        "4": {
+          "auc": {
+            "mean": 0.5918,
+            "ci95": 0.0298
+          },
+          "agree": {
+            "mean": 0.6354,
+            "ci95": 0.0288
+          }
+        },
+        "6": {
+          "auc": {
+            "mean": 0.6154,
+            "ci95": 0.0307
+          },
+          "agree": {
+            "mean": 0.6547,
+            "ci95": 0.0282
+          }
+        },
+        "8": {
+          "auc": {
+            "mean": 0.6356,
+            "ci95": 0.0319
+          },
+          "agree": {
+            "mean": 0.669,
+            "ci95": 0.0273
+          }
+        },
+        "10": {
+          "auc": {
+            "mean": 0.6439,
+            "ci95": 0.0309
+          },
+          "agree": {
+            "mean": 0.6842,
+            "ci95": 0.0304
+          }
+        },
+        "15": {
+          "auc": {
+            "mean": 0.6674,
+            "ci95": 0.0309
+          },
+          "agree": {
+            "mean": 0.7105,
+            "ci95": 0.0285
+          }
+        },
+        "20": {
+          "auc": {
+            "mean": 0.6925,
+            "ci95": 0.0295
+          },
+          "agree": {
+            "mean": 0.7408,
+            "ci95": 0.0278
+          }
+        },
+        "30": {
+          "auc": {
+            "mean": 0.7008,
+            "ci95": 0.0328
+          },
+          "agree": {
+            "mean": 0.7588,
+            "ci95": 0.0276
+          }
+        }
+      },
+      "thompson": {
+        "0": {
+          "auc": {
+            "mean": 0.5021,
+            "ci95": 0.0354
+          },
+          "agree": {
+            "mean": 0.5822,
+            "ci95": 0.0301
+          }
+        },
+        "2": {
+          "auc": {
+            "mean": 0.5494,
+            "ci95": 0.0312
+          },
+          "agree": {
+            "mean": 0.6082,
+            "ci95": 0.0295
+          }
+        },
+        "4": {
+          "auc": {
+            "mean": 0.5679,
+            "ci95": 0.0304
+          },
+          "agree": {
+            "mean": 0.6391,
+            "ci95": 0.0242
+          }
+        },
+        "6": {
+          "auc": {
+            "mean": 0.5912,
+            "ci95": 0.0316
+          },
+          "agree": {
+            "mean": 0.653,
+            "ci95": 0.0279
+          }
+        },
+        "8": {
+          "auc": {
+            "mean": 0.6079,
+            "ci95": 0.0301
+          },
+          "agree": {
+            "mean": 0.6703,
+            "ci95": 0.0242
+          }
+        },
+        "10": {
+          "auc": {
+            "mean": 0.6335,
+            "ci95": 0.0267
+          },
+          "agree": {
+            "mean": 0.683,
+            "ci95": 0.0216
+          }
+        },
+        "15": {
+          "auc": {
+            "mean": 0.6624,
+            "ci95": 0.0249
+          },
+          "agree": {
+            "mean": 0.7083,
+            "ci95": 0.0188
+          }
+        },
+        "20": {
+          "auc": {
+            "mean": 0.6813,
+            "ci95": 0.0237
+          },
+          "agree": {
+            "mean": 0.7232,
+            "ci95": 0.0197
+          }
+        },
+        "30": {
+          "auc": {
+            "mean": 0.6918,
+            "ci95": 0.0271
+          },
+          "agree": {
+            "mean": 0.7486,
+            "ci95": 0.0203
+          }
+        }
+      }
+    },
+    "oracle_auc": {
+      "mean": 0.8098,
+      "ci95": 0.0164
+    },
+    "general_model_auc": {
+      "mean": 0.5075,
+      "ci95": 0.0266
+    }
+  }
+}

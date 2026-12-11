@@ -11,7 +11,7 @@ import argparse, datetime, json, os, time
 import joblib, numpy as np, pandas as pd, sklearn
 from sklearn.ensemble import HistGradientBoostingClassifier as HGB
 from sklearn.metrics import accuracy_score, brier_score_loss, f1_score, roc_auc_score
-from . import extract as extractmod, moderation, rent as rentmod, replies, synth, tagmodel
+from . import extract as extractmod, moderation, occupations, rent as rentmod, replies, synth, tagmodel
 from .collab import Collab
 from .embed import BioEmbedder, has_text
 from .features import FEATURES, NUMT, baseline_score, pair_row, tag_frame
@@ -58,6 +58,21 @@ def build_world(n_users=1500, n_pairs=60000, seed=7):
     both = lambda k: np.where((W.part[pi] == k) & (W.part[pj] == k))[0]
     W.itr, W.iva, W.ite = both(0), both(1), both(2)
     return W
+
+
+def load_public_moderation(path, limit=3000):
+    """Load the balanced, high-confidence CC0 Civil Comments sample, if fetched."""
+    if not path or not os.path.isfile(path): return [], np.array([], dtype=object), 0
+    texts, labels = [], []
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            if len(texts) >= limit: break
+            try: row = json.loads(line)
+            except ValueError: continue
+            text, label = str(row.get("text") or "").strip(), row.get("label")
+            if len(text) >= 18 and label in ("ok", "toxic"):
+                texts.append(text[:1200]); labels.append(label)
+    return texts, np.asarray(labels, dtype=object), len(texts)
 
 
 def load_real(path, engine, emb):
@@ -128,14 +143,21 @@ def run(models_dir=MODELS, n_users=1500, n_pairs=60000, seed=7, real=None, event
     pr = extractmod.Extractor().fit(xt[:cut], {k: v[:cut] for k, v in Yx.items()}).predict_all(xt[cut:])
     acc = lambda ks: round(float(np.mean([(pr[k] == Yx[k][cut:]).mean() for k in ks])), 4)
     ex_metrics = {"level_acc": acc(["sleep", "clean", "guests", "noise"]), "importance_acc": acc(["w_sleep", "w_clean", "w_guests", "w_noise"]),
-                  "flag_f1": round(float(np.mean([f1_score(Yx[k][cut:], pr[k]) for k in extractmod.FLAG_KEYS])), 4), "profession_acc": acc(["profession"])}
+                  "flag_f1": round(float(np.mean([f1_score(Yx[k][cut:], pr[k]) for k in extractmod.FLAG_KEYS])), 4)}
     ex = extractmod.Extractor().fit(xt, Yx)
     mt, my = moderation.make_moderation(4000, seed + 2); c2 = int(len(mt) * 0.8)
-    mod_acc = float((moderation.Moderator().fit(mt[:c2], my[:c2]).predict_all(mt[c2:]) == my[c2:]).mean()); mod = moderation.Moderator().fit(mt, my)
+    mod_acc = float((moderation.Moderator().fit(mt[:c2], my[:c2]).predict_all(mt[c2:]) == my[c2:]).mean())
+    ext_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "external", "civil_comments_cc0.jsonl")
+    ext_text, ext_labels, n_public_moderation = load_public_moderation(ext_path)
+    mod = moderation.Moderator().fit(mt + ext_text, np.concatenate([my, ext_labels]))
     rdf = rentmod.make_rent(6000, seed + 3); r2 = int(len(rdf) * 0.8)
     rent_metrics = rentmod.RentModel().fit(rdf.iloc[:r2]).evaluate(rdf.iloc[r2:]); rent = rentmod.RentModel().fit(rdf)
     it, iy = replies.make_intents(3000, seed + 4); c3 = int(len(it) * 0.8)
     intent_acc = float((replies.IntentModel().fit(it[:c3], iy[:c3]).predict_all(it[c3:]) == iy[c3:]).mean()); intent = replies.IntentModel().fit(it, iy)
+
+    hold = frozenset(sorted(occupations.TERM2CANON)[::5])                       # every 5th job title is invisible to training and used to test generalisation
+    ox, oy, _ = occupations.make_data(9000, seed + 5, hold); tx, ty, _ = occupations.make_data(3000, seed + 6, frozenset(t for t in occupations.TERM2CANON if t not in hold))
+    occ_acc = float(((occupations.OccupationModel().fit(ox, oy).proba(tx) >= 0.5).astype(int) == ty).mean()); occ = occupations.OccupationModel().fit(*occupations.make_data(10000, seed + 5)[:2])
 
     log("[3/5] compatibility model on user-disjoint pairs, plus the leaky split for comparison, plus ranking experiment")
     kw = dict(KW, random_state=seed)
@@ -161,11 +183,14 @@ def run(models_dir=MODELS, n_users=1500, n_pairs=60000, seed=7, real=None, event
 
     log("[5/5] saving artifacts")
     now = datetime.datetime.now(datetime.timezone.utc)
+    provenance_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "DATASET_PROVENANCE.json")
+    provenance = json.load(open(provenance_path, encoding="utf-8")) if os.path.isfile(provenance_path) else {"external_datasets_ingested": []}
     meta = {"version": now.strftime("%Y%m%d%H%M%S"), "trained_at": now.isoformat(), "model": "HistGradientBoosting", "sklearn": sklearn.__version__, "features": FEATURES,
             "n_profiles": n_users, "n_pairs": n_pairs, "n_real": n_real, "n_events": len(ev), "collab_active": collab.ok, "seed": seed,
+            "public_data": {"occupation_titles": occupations.EXTERNAL_TITLE_COUNT, "moderation_examples": n_public_moderation, "sources": provenance.get("external_datasets_ingested", [])},
             "personas": personas.names, "metrics": {"compat": metrics, "ranking": rank_metrics, "tags": tag_m, "extract": ex_metrics, "moderation": {"accuracy": round(mod_acc, 4)},
-                                                    "rent": rent_metrics, "replies": {"accuracy": round(intent_acc, 4)}}}
-    for name, obj in (("compat", clf), ("tags", engine), ("extract", ex), ("moderation", mod), ("rent", rent), ("replies", intent), ("embed", emb), ("personas", personas), ("ranker", ranker), ("collab", collab)):
+                                                    "rent": rent_metrics, "replies": {"accuracy": round(intent_acc, 4)}, "occupations": {"unseen_title_accuracy": round(occ_acc, 4)}}}
+    for name, obj in (("compat", clf), ("tags", engine), ("extract", ex), ("moderation", mod), ("rent", rent), ("replies", intent), ("occupation", occ), ("embed", emb), ("personas", personas), ("ranker", ranker), ("collab", collab)):
         joblib.dump(obj, os.path.join(models_dir, name + ".joblib"))
     json.dump(meta, open(os.path.join(models_dir, "meta.json"), "w"), indent=2)
     nd = rank_metrics["ndcg5"]

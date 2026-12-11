@@ -1,0 +1,252 @@
+[
+ {
+  "text": "Hi! I'm Maria, a pediatric nurse working evening shifts at the city hospital. Looking for something quiet.",
+  "profession": "Nurse",
+  "noise": 1
+ },
+ {
+  "text": "I work as a backend developer for a fintech startup, mostly from home. I like to keep things tidy.",
+  "profession": "Software developer",
+  "wfh": 1,
+  "clean": 5
+ },
+ {
+  "text": "Final year pharmacy student. I study at the library most evenings and I'm in bed by 10.",
+  "profession": "Student",
+  "sleep": 1
+ },
+ {
+  "text": "My brother is a doctor, I'm just a regular student trying to survive finals.",
+  "profession": "Student"
+ },
+ {
+  "text": "Looking for a roommate who is a student or a young professional. I'm a graphic designer and I work freelance.",
+  "profession": "Designer"
+ },
+ {
+  "text": "Electrician by trade, up at 5am every day, early nights.",
+  "profession": "Electrician",
+  "sleep": 1
+ },
+ {
+  "text": "I'm a chef so I get home after midnight. Please no early alarms!",
+  "profession": "Chef",
+  "sleep": 5
+ },
+ {
+  "text": "Accountant here. Super organised, hate clutter, don't smoke.",
+  "profession": "Accountant",
+  "clean": 5,
+  "smoke": 0
+ },
+ {
+  "text": "I teach primary school and love having friends over for dinner on weekends.",
+  "profession": "Teacher",
+  "guests": 5
+ },
+ {
+  "text": "I'm a night owl and I like loud music while I cook. Not a morning person at all.",
+  "profession": "",
+  "sleep": 5,
+  "noise": 5
+ },
+ {
+  "text": "I'm a paramedic. Irregular hours, so a quiet home is a must.",
+  "profession": "Paramedic",
+  "noise": 1
+ },
+ {
+  "text": "Sound engineer, so I'm home late and I play music a lot.",
+  "profession": "Engineer",
+  "sleep": 5
+ },
+ {
+  "text": "I'm vegetarian and allergic to cats, so no pets please. I work at a bank.",
+  "profession": "Banker",
+  "veg": 1,
+  "nopets": 1
+ },
+ {
+  "text": "Smoker here (balcony only). I'm a software tester in a big company.",
+  "profession": "Software tester",
+  "smoke": 1
+ },
+ {
+  "text": "I run my own bakery. Early mornings, in bed by 9.",
+  "profession": "Entrepreneur",
+  "sleep": 1
+ },
+ {
+  "text": "Just a chill person. Not into parties, I keep to myself and enjoy quiet evenings with a book.",
+  "profession": "",
+  "guests": 1,
+  "noise": 1
+ },
+ {
+  "text": "I'm studying computer science at university and I game with friends online until late.",
+  "profession": "Student",
+  "sleep": 5
+ },
+ {
+  "text": "I work night shifts as a security guard so I sleep in the daytime.",
+  "profession": "Security guard",
+  "sleep": 5
+ },
+ {
+  "text": "Marketing manager, 29, tidy and easygoing. I have a dog.",
+  "profession": "Marketing specialist",
+  "pets": 1,
+  "clean": 5
+ },
+ {
+  "text": "I'm a very social person, my flat is always full of people. Music, laughter, parties!",
+  "profession": "",
+  "guests": 5,
+  "noise": 5
+ },
+ {
+  "text": "Not a night owl, not a morning person either. Pretty flexible.",
+  "profession": "",
+  "sleep": 3
+ },
+ {
+  "text": "I'm a lawyer working long hours. When I'm home I just want peace and quiet.",
+  "profession": "Lawyer",
+  "noise": 1
+ },
+ {
+  "text": "My roommate back home was a nurse. I'm a PhD student in physics and I'm pretty relaxed about housework.",
+  "profession": "Student",
+  "clean": 1
+ },
+ {
+  "text": "Self-employed photographer. I work from home and keep my gear spotless.",
+  "profession": "Photographer",
+  "wfh": 1,
+  "clean": 5
+ },
+ {
+  "text": "Dentist. Non-smoker, early riser.",
+  "profession": "Dentist",
+  "sleep": 1,
+  "smoke": 0
+ },
+ {
+  "text": "I work as a delivery rider in the evenings, so I'm out late and sleep in.",
+  "profession": "Driver",
+  "sleep": 5
+ },
+ {
+  "text": "Mechanical engineer at a car plant. I like a clean kitchen and I cook every night.",
+  "profession": "Engineer",
+  "clean": 5
+ },
+ {
+  "text": "I'm a bartender, which means loud nights out and slow mornings.",
+  "profession": "Bartender",
+  "sleep": 5
+ },
+ {
+  "text": "I study medicine and I'm a bit messy, sorry! Books everywhere.",
+  "profession": "Student",
+  "clean": 1
+ },
+ {
+  "text": "Interior designer, calm and creative, I love plants.",
+  "profession": "Designer"
+ },
+ {
+  "text": "I am not a smoker and I am not looking for a party house.",
+  "profession": "",
+  "smoke": 0
+ },
+ {
+  "text": "Please no smokers, I have asthma. I am a software engineer.",
+  "profession": "Software developer",
+  "nosmoke": 1
+ },
+ {
+  "text": "Pilot with an irregular schedule, rarely home, I don't mind pets.",
+  "profession": "Pilot"
+ },
+ {
+  "text": "I love hosting game nights and I'm a huge football fan.",
+  "profession": "",
+  "guests": 5
+ },
+ {
+  "text": "I'm a data analyst at an insurance company and I'm quiet and tidy.",
+  "profession": "Data scientist",
+  "noise": 1,
+  "clean": 5
+ },
+ {
+  "text": "Social worker. I need a calm home to recharge after work.",
+  "profession": "Social worker",
+  "noise": 1
+ },
+ {
+  "text": "I'm a plumber and I wake up at 5am, so I'm in bed early.",
+  "profession": "Plumber",
+  "sleep": 1
+ },
+ {
+  "text": "Barista by day, DJ by night. Expect some music and late nights.",
+  "profession": "Barista",
+  "sleep": 5,
+  "noise": 5
+ },
+ {
+  "text": "I'm a very clean person and a bit of a perfectionist.",
+  "profession": "",
+  "clean": 5
+ },
+ {
+  "text": "Content creator, I film videos at home and I'm usually up late.",
+  "profession": "Content creator",
+  "sleep": 5,
+  "wfh": 1
+ },
+ {
+  "text": "I work at a hospital as a radiographer, regular 9 to 5.",
+  "profession": "Medical technician"
+ },
+ {
+  "text": "Hi, I'm Ali, a civil engineer. I like cooking biryani on weekends and having my cousins over.",
+  "profession": "Engineer",
+  "guests": 5
+ },
+ {
+  "text": "I run a small online shop from home. I'm a tidy introvert.",
+  "profession": "Entrepreneur",
+  "clean": 5,
+  "guests": 1,
+  "wfh": 1
+ },
+ {
+  "text": "Not interested in parties. I'm an early bird who works as a librarian.",
+  "profession": "Librarian",
+  "sleep": 1,
+  "guests": 1
+ },
+ {
+  "text": "I'm a software developer but not a gamer; I like a very quiet and neat home.",
+  "profession": "Software developer",
+  "noise": 1,
+  "clean": 5
+ },
+ {
+  "text": "Moving for an internship at a consulting firm. Early riser, gym at 6.",
+  "profession": "Intern",
+  "sleep": 1
+ },
+ {
+  "text": "Currently unemployed and looking for work, so I'm home most days. Easygoing and messy.",
+  "profession": "Job seeker",
+  "clean": 1
+ },
+ {
+  "text": "My dad is a pilot and my mum is a nurse. I'm a high school student.",
+  "profession": "Student"
+ }
+]

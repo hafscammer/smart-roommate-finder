@@ -1,0 +1,86 @@
+{
+ "profession": {
+  "accuracy": 0.946,
+  "labels": 37
+ },
+ "lifestyle": {
+  "accuracy": 0.829,
+  "labels": 35
+ },
+ "habits": {
+  "accuracy": 0.571,
+  "labels": 7
+ },
+ "overall": {
+  "accuracy": 0.861,
+  "labels": 79
+ },
+ "misses": [
+  {
+   "text": "Freelance translator, quiet routines, always in bed before eleven.",
+   "field": "sleep",
+   "expected": 1,
+   "got": 3
+  },
+  {
+   "text": "Third year law student, I stay up studying till 2.",
+   "field": "sleep",
+   "expected": 5,
+   "got": 3
+  },
+  {
+   "text": "Sales rep, travelling often, so the flat is mostly empty. Keep it clea",
+   "field": "clean",
+   "expected": 5,
+   "got": 3
+  },
+  {
+   "text": "Mid-twenties, working in IT support. Love a good party now and then an",
+   "field": "guests",
+   "expected": 5,
+   "got": 3
+  },
+  {
+   "text": "I'm a vet. Two dogs, one cat. If you're allergic this isn't the place ",
+   "field": "pets",
+   "expected": 1,
+   "got": 0
+  },
+  {
+   "text": "I'm an architect and I love it when the house is full of friends.",
+   "field": "guests",
+   "expected": 5,
+   "got": 3
+  },
+  {
+   "text": "Smoking is my one vice (outside only). Otherwise tidy, I work as a jou",
+   "field": "smoke",
+   "expected": 1,
+   "got": 0
+  },
+  {
+   "text": "I'm a night-shift security officer, so daytime silence is essential.",
+   "field": "sleep",
+   "expected": 5,
+   "got": 3
+  },
+  {
+   "text": "Just finished my masters, now job hunting. Early bird, love running.",
+   "field": "profession",
+   "expected": "Job seeker",
+   "got": ""
+  },
+  {
+   "text": "Banker. Early to bed, early to rise. Please don't smoke indoors.",
+   "field": "nosmoke",
+   "expected": 1,
+   "got": 0
+  },
+  {
+   "text": "I'm a stand-up comedian, so late nights and lots of friends round, I'm",
+   "field": "profession",
+   "expected": "Comedian",
+   "got": "Stand-up comedian"
+  }
+ ]
+}

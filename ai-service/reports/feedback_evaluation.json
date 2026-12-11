@@ -1,0 +1,12 @@
+{
+  "created_at_utc": "2026-12-08T17:09:23.586213+00:00",
+  "raw_interactions": 0,
+  "unique_users": 0,
+  "train_interactions": 0,
+  "test_interactions": 0,
+  "cross_partition_interactions_excluded": 0,
+  "split": "70/30 user-disjoint; both endpoints of every edge must belong to the same partition",
+  "seed": 29,
+  "status": "insufficient_data",
+  "message": "Collect more genuine accepted and declined requests across more users. No performance metrics were calculated."
+}

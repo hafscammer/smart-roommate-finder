@@ -1,9 +1,9 @@
 // Feeds real accept/decline outcomes back to the Python service, which retrains in the background and hot-swaps the models.
 const cfg = require("../config"), { db, pub } = require("../db");
 const u = i => db.users.find(x => x.id === i);
+const swipes = () => db.users.filter(x => x.id >= 100).flatMap(x => (x.swipes || []).map(s => ({ me: pub(x), other: s.ex, label: s.a }))); // Taste Lab answers: real people judging made-up profiles
 const rows = () => db.requests.filter(q => ["accepted", "declined"].includes(q.status) && !q.resolveAt && u(q.from) && u(q.to)) // skip demo auto-replies
-  .map(q => ({ me: pub(u(q.to)), other: pub(u(q.from)), label: q.status === "accepted" ? 1 : 0 }))
-  .concat(db.feedback.filter(f => f.by >= 100 && u(f.by) && u(f.target)).map(f => ({ me: pub(u(f.by)), other: pub(u(f.target)), label: f.value === "like" ? 1 : 0 })));
+  .map(q => ({ me: pub(u(q.to)), other: pub(u(q.from)), label: q.status === "accepted" ? 1 : 0 })).concat(swipes());
 // Implicit feedback for collaborative filtering: real people only (demo auto-replies would be circular)
 const events = () => {
   const ev = [];

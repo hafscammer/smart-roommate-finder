@@ -1,0 +1,192 @@
+[
+ {
+  "text": "Hey, I'm Priya, a junior doctor on rotating shifts. I need somewhere calm to crash after nights.",
+  "profession": "Doctor",
+  "noise": 1
+ },
+ {
+  "text": "Freelance translator, quiet routines, always in bed before eleven.",
+  "profession": "Translator",
+  "noise": 1,
+  "sleep": 1
+ },
+ {
+  "text": "Third year law student, I stay up studying till 2.",
+  "profession": "Student",
+  "sleep": 5
+ },
+ {
+  "text": "My housemate used to be a chef but I'm a civil servant and quite boring, honestly.",
+  "profession": "Civil servant"
+ },
+ {
+  "text": "Sales rep, travelling often, so the flat is mostly empty. Keep it clean please.",
+  "profession": "Sales",
+  "clean": 5
+ },
+ {
+  "text": "Nothing special about me. Tidy, polite, vegetarian, and I rarely go out.",
+  "profession": "",
+  "veg": 1,
+  "clean": 5,
+  "guests": 1
+ },
+ {
+  "text": "I'm a physiotherapist and I'm up at 6 every day. I love a peaceful home.",
+  "profession": "Physiotherapist",
+  "sleep": 1,
+  "noise": 1
+ },
+ {
+  "text": "Mid-twenties, working in IT support. Love a good party now and then and having mates round.",
+  "profession": "IT support",
+  "guests": 5
+ },
+ {
+  "text": "I'm a vet. Two dogs, one cat. If you're allergic this isn't the place for you.",
+  "profession": "Veterinarian",
+  "pets": 1
+ },
+ {
+  "text": "Hospital pharmacist here. No smokers please, I'm very sensitive to smoke.",
+  "profession": "Pharmacist",
+  "nosmoke": 1
+ },
+ {
+  "text": "Software engineer. Gym at 6, bed by 10. Meal prepping on Sundays.",
+  "profession": "Software developer",
+  "sleep": 1
+ },
+ {
+  "text": "Graphic designer working from home. I'm a bit of a clean freak.",
+  "profession": "Designer",
+  "wfh": 1,
+  "clean": 5
+ },
+ {
+  "text": "I'm very chilled out. Not fussy about washing up straight away.",
+  "profession": "",
+  "clean": 1
+ },
+ {
+  "text": "Chef in a busy restaurant, home at 1am most nights.",
+  "profession": "Chef",
+  "sleep": 5
+ },
+ {
+  "text": "I'm an architect and I love it when the house is full of friends.",
+  "profession": "Architect",
+  "guests": 5
+ },
+ {
+  "text": "Please, no pets! Severe cat allergy. I'm a primary school teacher.",
+  "profession": "Teacher",
+  "nopets": 1
+ },
+ {
+  "text": "My girlfriend is a dentist; I'm a mechanic and I leave for work at 5am.",
+  "profession": "Mechanic",
+  "sleep": 1
+ },
+ {
+  "text": "Barely home, I'm a flight attendant. When I'm there I just sleep.",
+  "profession": "Flight attendant"
+ },
+ {
+  "text": "I work as a cashier at a supermarket and play drums on weekends, sorry in advance!",
+  "profession": "Retail",
+  "noise": 5
+ },
+ {
+  "text": "Smoking is my one vice (outside only). Otherwise tidy, I work as a journalist.",
+  "profession": "Journalist",
+  "smoke": 1,
+  "clean": 5
+ },
+ {
+  "text": "A very early riser, jogging at dawn. I'm a nurse practitioner.",
+  "profession": "Nurse",
+  "sleep": 1
+ },
+ {
+  "text": "I'm a data scientist and a full-time introvert. Peace and quiet please.",
+  "profession": "Data scientist",
+  "guests": 1,
+  "noise": 1
+ },
+ {
+  "text": "I own a small coffee shop so I'm on my feet all day.",
+  "profession": "Entrepreneur"
+ },
+ {
+  "text": "Unemployed at the moment, between jobs. Super relaxed and a bit messy.",
+  "profession": "Job seeker",
+  "clean": 1
+ },
+ {
+  "text": "I'm a night-shift security officer, so daytime silence is essential.",
+  "profession": "Security guard",
+  "sleep": 5,
+  "noise": 1
+ },
+ {
+  "text": "I teach at the local university and grade papers late at night.",
+  "profession": "Teacher",
+  "sleep": 5
+ },
+ {
+  "text": "Just finished my masters, now job hunting. Early bird, love running.",
+  "profession": "Job seeker",
+  "sleep": 1
+ },
+ {
+  "text": "Looking for someone tidy. I'm an electrician, so I'm out early and in bed early.",
+  "profession": "Electrician",
+  "sleep": 1
+ },
+ {
+  "text": "I'm an accountant and I get home at six sharp. Tidy, quiet, no drama.",
+  "profession": "Accountant",
+  "noise": 1,
+  "clean": 5
+ },
+ {
+  "text": "I am a pastry chef; I bake at 4am and I'm exhausted by 8pm.",
+  "profession": "Chef",
+  "sleep": 1
+ },
+ {
+  "text": "Postdoc in biology. I live in the lab, so the flat will mostly be empty and spotless.",
+  "profession": "Researcher",
+  "clean": 5
+ },
+ {
+  "text": "Hi! Nothing fancy. I like movies, hiking and hanging out with friends.",
+  "profession": ""
+ },
+ {
+  "text": "Banker. Early to bed, early to rise. Please don't smoke indoors.",
+  "profession": "Banker",
+  "sleep": 1,
+  "nosmoke": 1
+ },
+ {
+  "text": "I'm a cartographer and I love quiet evenings with a map and a cup of tea.",
+  "profession": "Cartographer",
+  "noise": 1
+ },
+ {
+  "text": "My dad is a pilot, but I'm a plumber and proud of it. I snore a bit, sorry.",
+  "profession": "Plumber"
+ },
+ {
+  "text": "Looking for a roommate who works nights. I'm a student and I like a calm home.",
+  "profession": "Student",
+  "noise": 1
+ },
+ {
+  "text": "I'm a stand-up comedian, so late nights and lots of friends round, I'm afraid.",
+  "profession": "Comedian",
+  "sleep": 5
+ }
+]

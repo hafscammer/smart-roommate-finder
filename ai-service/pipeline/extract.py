@@ -45,6 +45,4 @@ class Extractor:
                 traits[k], imp[k] = 3, 3
         for f in FLAG_KEYS:
             flags[f] = int(proba[f][:, 1].max() >= 0.5)
-        Pj, cj = proba["profession"], list(self.models["profession"].classes_)
-        jobs = sorted(((float(Pj[:, j].max()), c) for j, c in enumerate(cj) if c != "none" and Pj[:, j].max() >= 0.5), reverse=True)
-        return traits, imp, flags, [str(c) for _, c in jobs]
+        return traits, imp, flags

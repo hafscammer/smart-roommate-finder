@@ -12,56 +12,56 @@ Users are split 70% / 10% / 20%. The compatibility model trains only on pairs wh
 | Model | AUC (unseen users) |
 |---|---|
 | Rule formula (original) | 0.889 |
-| Logistic regression | 0.9246 |
-| Random forest | 0.941 |
-| Gradient boosting (tuned) | 0.9461 |
+| Logistic regression | 0.9247 |
+| Random forest | 0.9399 |
+| Gradient boosting (tuned) | 0.9453 |
 
-Best: **Gradient boosting (tuned)**. Improvement over the original hand-written formula: bootstrap 95% interval for the AUC difference is 0.0485 to 0.066. Five repeated user-disjoint splits give AUC 0.9448 ± 0.0049. Tuned parameters: `{'max_depth': 4, 'learning_rate': 0.1, 'max_iter': 200}`.
+Best: **Gradient boosting (tuned)**. Improvement over the original hand-written formula: bootstrap 95% interval for the AUC difference is 0.0479 to 0.0653. Five repeated user-disjoint splits give AUC 0.9449 ± 0.0046. Tuned parameters: `{'max_depth': 4, 'learning_rate': 0.05, 'max_iter': 400}`.
 
 ![ROC](figures/roc.png)
 
 ## 4. Ablation: what each feature group contributes
 | Removed group | AUC | Change |
 |---|---|---|
-| AI-tag overlap | 0.9445 | -0.0016 |
-| Description similarity (LSA) | 0.9454 | -0.0007 |
-| Commute and distance | 0.9275 | -0.0186 |
-| Importance-weighted gaps | 0.9433 | -0.0028 |
-| Signed gaps (asymmetry) | 0.9472 | 0.0011 |
-| Property fit | 0.9453 | -0.0008 |
-| Budget | 0.9251 | -0.021 |
+| AI-tag overlap | 0.9439 | -0.0014 |
+| Description similarity (LSA) | 0.9458 | 0.0005 |
+| Commute and distance | 0.9271 | -0.0182 |
+| Importance-weighted gaps | 0.9437 | -0.0016 |
+| Signed gaps (asymmetry) | 0.9465 | 0.0012 |
+| Property fit | 0.9449 | -0.0004 |
+| Budget | 0.925 | -0.0203 |
 
-Groups whose removal changes AUC by less than 0.002, or improves it, are not earning their place here: AI-tag overlap, Description similarity (LSA), Signed gaps (asymmetry), Property fit. That is a finding, not a bug: either the hidden preference function does not use them much, or other features already carry the same information.
+Groups whose removal changes AUC by less than 0.002, or improves it, are not earning their place here: AI-tag overlap, Description similarity (LSA), Importance-weighted gaps, Signed gaps (asymmetry), Property fit. That is a finding, not a bug: either the hidden preference function does not use them much, or other features already carry the same information.
 
 ![Ablation](figures/ablation.png)
 
 ## 5. Calibration and data efficiency
-Expected calibration error: **0.0121**. The product shows a softened score (probability passed through a temperature), so users see 0 to 100 values without extreme 0 and 99. The learning curve shows how much data the model needs:
+Expected calibration error: **0.0187**. The product shows a softened score (probability passed through a temperature), so users see 0 to 100 values without extreme 0 and 99. The learning curve shows how much data the model needs:
 
 | Share of training pairs | AUC |
 |---|---|
-| 0.1 | 0.9376 |
-| 0.25 | 0.9421 |
-| 0.5 | 0.9428 |
-| 1.0 | 0.9466 |
+| 0.1 | 0.9384 |
+| 0.25 | 0.9434 |
+| 0.5 | 0.9434 |
+| 1.0 | 0.9458 |
 
 ![Calibration](figures/calibration.png) ![Learning curve](figures/learning_curve.png)
 
 ## 6. What the model relies on (permutation importance)
 | Feature | AUC drop when shuffled |
 |---|---|
-| same_city | 0.0497 |
-| bud_ratio | 0.0458 |
-| commute_km | 0.0311 |
-| area_km | 0.0131 |
-| d_sleep | 0.013 |
-| d_guests | 0.0108 |
-| d_noise | 0.0082 |
-| d_clean | 0.0066 |
-| commute_km_rev | 0.0052 |
-| wd_guests | 0.0035 |
-| complement | 0.003 |
-| wd_sleep | 0.0029 |
+| bud_ratio | 0.0474 |
+| same_city | 0.0427 |
+| commute_km | 0.0303 |
+| area_km | 0.0161 |
+| d_sleep | 0.0133 |
+| d_guests | 0.011 |
+| d_noise | 0.0088 |
+| d_clean | 0.0063 |
+| commute_km_rev | 0.0049 |
+| wd_guests | 0.0038 |
+| complement | 0.0029 |
+| tag_jaccard | 0.0027 |
 
 ![Importance](figures/importance.png)
 
@@ -70,28 +70,49 @@ Slices by the city and the role of the person being served (groups with at least
 
 | Slice | Pairs | AUC | Mean predicted minus observed |
 |---|---|---|---|
-| city=faisalabad | 734 | 0.943 | -0.002 |
-| city=islamabad | 513 | 0.933 | 0.001 |
-| city=lahore | 598 | 0.941 | 0.018 |
-| city=london | 313 | 0.948 | -0.011 |
-| city=toronto | 285 | 0.974 | -0.008 |
-| role=host | 1193 | 0.944 | -0.002 |
-| role=seeker | 1250 | 0.948 | 0.005 |
+| city=faisalabad | 734 | 0.942 | -0.001 |
+| city=islamabad | 513 | 0.932 | 0.002 |
+| city=lahore | 598 | 0.939 | 0.019 |
+| city=london | 313 | 0.949 | -0.015 |
+| city=toronto | 285 | 0.974 | -0.006 |
+| role=host | 1193 | 0.943 | -0.002 |
+| role=seeker | 1250 | 0.948 | 0.007 |
 
 ## 8. Ranking, tags and text models
-**Ranking.** The product orders people, so the main metric is NDCG@5 over candidate lists (300 test users, 30 candidates each, relevance = the true probability that both people would say yes). Rule formula 0.8527; one-way model 0.9811; two-way (mutual) score 0.9904; learning-to-rank re-ranker 0.9906. In this run the re-ranker would be **not chosen**; the product makes the same decision at training time and records it in `models/meta.json`. One-way scores ignore the other person's view, so they lose to the two-way scores when a match needs both sides to agree.
+**Ranking.** The product orders people, so the main metric is NDCG@5 over candidate lists (300 test users, 30 candidates each, relevance = the true probability that both people would say yes). Rule formula 0.8527; one-way model 0.9815; two-way (mutual) score 0.9902; learning-to-rank re-ranker 0.9905. In this run the re-ranker would be **not chosen**; the product makes the same decision at training time and records it in `models/meta.json`. One-way scores ignore the other person's view, so they lose to the two-way scores when a match needs both sides to agree.
 
 ![Ranking](figures/ranking.png)
 
 **Tags (1 to 2 per profile).** Candidates are ranked by probability times informativeness. Precision is measured against the synthetic ground truth, so it is optimistic. With a description: precision 1.0, 1.96 tags shown on average, coverage 0.997. Without a description only a structured-answers model may add one confident tag: precision 1.0, coverage 0.97 (the rest are left untagged on purpose).
 
-**Description reader on unseen wording.** The reader trains on templated sentences, so its near-perfect template score is optimistic. As an honest check, 30 freely written descriptions (`tests/wild_descriptions.json`, not used for training) give:
+**Description reader on freely written text** (occupation, lifestyle, habits). The reader trains on templated sentences, so its near-perfect template scores say little. These tests use freely written descriptions it never trained on:
 
-| System | Accuracy | Labels checked |
-|---|---|---|
-| ML + rules (product) | 0.887 | 53 |
-| ML only | 0.509 | 53 |
-| Rules only | 0.774 | 53 |
+| Version and test set | Occupation | Lifestyle | Habits | Overall |
+|---|---|---|---|---|
+| Previous version, development set (48 descriptions) | 0.396 | 0.783 | 0.667 | 0.594 |
+| Current version, development set (seen while building it) | 1.0 | 1.0 | 1.0 | 1.0 |
+| Current version, BLIND test, first look (37 descriptions, scored once) | 0.946 | 0.829 | 0.571 | 0.861 |
+| Blind test after fixing its misses (no longer independent) | 0.973 | 1.0 | 1.0 | 0.987 |
+| ...rules only | 0.865 | 1.0 | 1.0 | 0.937 |
+| ...ML reader only | 0.973 | 0.486 | 0.143 | 0.684 |
+
+The occupation model also scores 0.9948 on job titles that were hidden from its training. Honesty notes: the development set was visible while the keyword rules were written, so its scores are optimistic. The blind set was written afterwards in natural phrasing and scored once before any tuning (second-to-last row of its first look); after that its misses became bug fixes, so the "after fixing" rows are no longer independent. The first-look blind score is the number to quote.
+
+## 8b. Taste Lab: learning one person's taste
+Each simulated person has hidden personal preferences (strong feelings about three of 16 features). We let a strategy ask made-up profiles and answer with noisy labels from that taste, then test on 200 unseen candidates (60 people). With no answers the model is no better than chance (AUC 0.5021); a model that knew the true taste would score 0.8098; the general compatibility model, which knows nothing about the person, scores 0.5075.
+
+| Answers | AUC random | AUC active | AUC Thompson | Agree random | Agree active | Agree Thompson |
+|---|---|---|---|---|---|---|
+| 0 | 0.5021 | 0.5021 | 0.5021 | 0.5822 | 0.5822 | 0.5822 |
+| 4 | 0.5807 | 0.5918 | 0.5679 | 0.6129 | 0.6354 | 0.6391 |
+| 8 | 0.6253 | 0.6356 | 0.6079 | 0.6486 | 0.669 | 0.6703 |
+| 10 | 0.6454 | 0.6439 | 0.6335 | 0.6596 | 0.6842 | 0.683 |
+| 20 | 0.6806 | 0.6925 | 0.6813 | 0.7083 | 0.7408 | 0.7232 |
+| 30 | 0.6993 | 0.7008 | 0.6918 | 0.7438 | 0.7588 | 0.7486 |
+
+"Agree" is the share of unseen candidates where the model's yes/no matches the person's true preference. Smart (active) question choice helps agreement a little but does not clearly beat random questions on AUC in this setup, which is a finding worth reporting rather than hiding. The learner assumes preferences are linear in 16 features and that answers are noisy but honest.
+
+![Taste Lab](figures/taste_learning.png)
 
 ## 9. Limitations and next steps
 - **Synthetic labels.** Replace them with real outcomes: the in-app accept/decline loop, a short survey where classmates rate hypothetical roommate pairs, and a public pairing dataset such as the Speed Dating Experiment (8,378 dates with mutual decisions) to validate the two-way modelling idea, remembering that it is romantic rather than roommate matching.

@@ -22,7 +22,8 @@ def create_app(pred=None):
     @app.get("/health")
     def health():
         return jsonify(ok=True, engine="python", label=pred.label, model=pred.meta["model"], version=pred.meta["version"],
-                       trained_at=pred.meta["trained_at"], training=state["training"], last_retrain=state["last"], metrics=pred.meta["metrics"], n_real=pred.meta.get("n_real", 0), n_profiles=pred.meta.get("n_profiles", 0), n_pairs=pred.meta.get("n_pairs", 0), n_events=pred.meta.get("n_events", 0), collab_active=pred.meta.get("collab_active", False), sklearn=sklearn.__version__)
+                       trained_at=pred.meta["trained_at"], training=state["training"], last_retrain=state["last"], metrics=pred.meta["metrics"], n_real=pred.meta.get("n_real", 0),
+                       public_data=pred.meta.get("public_data", {}), sklearn=sklearn.__version__)
 
     @app.post("/analyze")
     def analyze():
@@ -37,6 +38,22 @@ def create_app(pred=None):
         bio = body().get("bio")
         if not isinstance(bio, str): raise ValueError("bio (string) required")
         return jsonify(pred.extract(bio))
+
+    @app.post("/taste/next")
+    def taste_next():
+        d = body(); me = d.get("me")
+        if not isinstance(me, dict): raise ValueError("me (object) required")
+        return jsonify(pred.taste_next(me, d.get("taste"), d.get("mode") if d.get("mode") in ("active", "thompson", "random") else "active", int(d.get("seed") or 0)))
+
+    @app.post("/taste/update")
+    def taste_update():
+        d = body(); me, ex = d.get("me"), d.get("example")
+        if not isinstance(me, dict) or not isinstance(ex, dict): raise ValueError("me and example (objects) required")
+        return jsonify(pred.taste_update(me, ex, bool(d.get("answer")), d.get("taste")))
+
+    @app.post("/taste/explain")
+    def taste_explain():
+        return jsonify(pred.taste_explain(body().get("taste")))
 
     @app.post("/similar")
     def similar():

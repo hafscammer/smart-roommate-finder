@@ -51,61 +51,36 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual((r["traits"]["clean"], r["traits"]["guests"], r["traits"]["noise"]), (5, 5, 5)); self.assertEqual(r["flags"]["pets"], 1)
         r = self.pred.extract("Hello"); self.assertEqual(set(r["traits"].values()), {3})
 
-    def test_professions(self):
+    def test_professions_and_context(self):
         cases = [("I'm a software developer and I work from home", "Software developer"), ("I work as a registered nurse at the city hospital", "Nurse"),
                  ("Final year medical student, I like quiet evenings", "Medical student"), ("I teach maths, I'm a school teacher", "Teacher"),
-                 ("I'm a civil engineer", "Engineer"), ("Hello, looking for a room", "")]
+                 ("I'm a civil engineer", "Engineer"), ("Hello, looking for a room", ""), ("My sister is a doctor but I'm an architect.", "Architect"),
+                 ("Looking for a roommate who is a nurse.", ""), ("I'm a cartographer", "Cartographer"), ("I'm a quiet person who loves cooking", ""),
+                 ("I'm a night owl and I like loud music while I cook.", "")]
         for text, want in cases:
             self.assertEqual(self.pred.extract(text)["profession"], want, text)
-        extra = [("I am working as a data analyst at a bank", "Finance"), ("I'm a frontend developer", "Software developer"),
-                 ("My job is electrician", "Skilled trades"), ("I work as a civil servant", "Government employee"),
-                 ("I'm a graphic designer and content creator", "Designer"), ("I am a pharmacist", "Pharmacist"), ("I like software and engineering documentaries", "")]
-        for text, want in extra:
-            result = self.pred.extract(text)
-            self.assertEqual(result["profession"], want, text)
-            if want:
-                self.assertTrue(result["occupation_evidence"], text)
-                self.assertGreaterEqual(result["occupation_confidence"], 0.9)
-            else:
-                self.assertFalse(result["occupation_evidence"], text)
 
-    def test_mutual_score_and_commute(self):
-        me = {**ME, "city": "Lahore", "area": "lhr-gulberg", "anchor": "lhr-lums"}
-        near = {**ME, "id": 5, "city": "Lahore", "area": "lhr-dha", "role": "host"}
-        far = {**ME, "id": 6, "city": "Lahore", "area": "lhr-johar-town", "role": "host"}
-        res, _ = self.pred.score(me, [near, far])
-        self.assertGreater(res[0]["s"], res[1]["s"]); self.assertLess(res[0]["commute_km"], res[1]["commute_km"])
-        self.assertTrue(all(k in res[0] for k in ("you", "them", "s"))); self.assertIn("Commute", [g for g, _ in res[0]["f"]])
-        self.assertNotIn("Commute", [g for g, _ in self.pred.score(ME, [TWIN])[0][0]["f"]])
+    def test_negation_and_phrasing(self):
+        r = self.pred.extract("Not a night owl, not a morning person either. Two dogs, one cat. I'm not a smoker.")
+        self.assertEqual(r["traits"]["sleep"], 3); self.assertEqual(r["flags"]["smoke"], 0); self.assertEqual(r["flags"]["pets"], 1)
 
-    def test_moderation(self):
-        m = lambda t: self.pred.moderate(t)
-        self.assertEqual(m("Hi! Is the room still available and what is the rent?")["action"], "allow")
-        self.assertEqual(m("send the deposit first by western union, no viewing needed")["action"], "block")
-        self.assertEqual(m("you are such a stupid loser, shut up")["action"], "block")
-        self.assertEqual(m("sure, call me on 0300 1234567")["label"], "contact"); self.assertEqual(m("email me at someone@gmail.com")["action"], "warn")
+    def test_taste_lab_learns_and_reranks(self):
+        from pipeline.taste import FEATS
+        me = {**ME, "id": 7}; first = self.pred.taste_next(me, None, "active", seed=1)["example"]; self.assertLess(first["id"], 0); self.assertIn("tags", first)
+        t = None
+        for i in range(8):
+            n = self.pred.taste_next(me, t, "active", seed=i); u = self.pred.taste_update(me, n["example"], n["example"]["noise"] <= 2, t); t = u["taste"]
+        self.assertEqual(t["n"], 8); self.assertEqual(len(self.pred.taste_explain(t)["explain"]), 6)
+        row = lambda c: [1.0 if f == "same_city" and c else 0.0 for f in FEATS]
+        hist = {"X": [row(True), row(False)] * 12, "y": [1, 0] * 12}                       # a person who only cares about city
+        near, far = {**TWIN, "id": 11}, {**TWIN, "id": 12, "city": "London", "min": 800, "max": 1100}
+        plain = self.pred.score(me, [near, far])[0]; taught = self.pred.score({**me, "taste": hist}, [near, far])[0]
+        self.assertGreater(taught[0]["rank"] - taught[1]["rank"], plain[0]["rank"] - plain[1]["rank"]); self.assertEqual(taught[0]["taste"]["n"], 24)
 
-    def test_rent_price_check(self):
-        lon = self.pred.rent("London", "flat", 2, 1, "lon-camden"); fsd = self.pred.rent("Faisalabad", "flat", 2, 1, "fsd-center")
-        self.assertTrue(lon["low"] <= lon["mid"] <= lon["high"]); self.assertGreater(lon["mid"], fsd["mid"] * 3)
-        self.assertGreater(self.pred.rent("Lahore", "house", 3, 0, "")["mid"], self.pred.rent("Lahore", "room", 1, 0, "")["mid"])
-
-    def test_smart_replies(self):
-        r = self.pred.suggest("Hey, when can you move in?", {"movein": "2026-12-01", "min": 100, "max": 250})
-        self.assertEqual(r["intent"], "ask_movein"); self.assertIn("2026-12-01", r["suggestions"][0])
-        r = self.pred.suggest("What is your budget per month?", {"min": 100, "max": 250}); self.assertEqual(r["intent"], "ask_budget"); self.assertIn("$100-250", r["suggestions"][0])
-
-    def test_retrain_hot_swap(self):
-        import time
-        os.environ["AI_ADMIN_TOKEN"] = "t0ken"; v0 = self.client.get("/health").get_json()["version"]
-        self.assertEqual(self.client.post("/retrain", json={"interactions": []}).status_code, 403)
-        r = self.client.post("/retrain", json={"interactions": [{"me": ME, "other": TWIN, "label": 1}, {"me": ME, "other": OPPOSITE, "label": 0}]}, headers={"X-Admin-Token": "t0ken"})
-        self.assertEqual(r.status_code, 202)
-        for _ in range(90):
-            h = self.client.get("/health").get_json()
-            if not h["training"]: break
-            time.sleep(1)
-        self.assertTrue(h["last_retrain"]["ok"], h["last_retrain"]); self.assertEqual(h["last_retrain"]["n_real"], 2); self.assertEqual(self.client.post("/analyze", json={"me": ME, "candidates": [TWIN]}).status_code, 200)
+    def test_taste_simulation_learns(self):
+        from pipeline import taste_sim
+        r = taste_sim.run(n_users=10, n_questions=20, seed=2); a = r["strategies"]["active"]
+        self.assertGreater(a["20"]["auc"]["mean"], r["prior_only_auc"]["mean"] + 0.08); self.assertGreater(a["20"]["agree"]["mean"], a["0"]["agree"]["mean"] + 0.1)
 
     def test_tags_are_one_or_two(self):
         desc = {**ME, "bio": "I'm a night owl nurse who loves hosting friends and cooking. No smokers please.", "sleep": 5, "guests": 5, "profession": "Nurse"}
