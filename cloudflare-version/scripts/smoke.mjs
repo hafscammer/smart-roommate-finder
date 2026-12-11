@@ -23,6 +23,10 @@ const encoded=await hashPassword('Demo1234!');assert.equal(await verifyPassword(
 const legacy=await bcrypt.hash('Demo1234!',4);assert.equal(await verifyPassword('Demo1234!',legacy),true);
 const jwt=await signToken({uid:42,tv:0},'unit-test-secret-at-least-32-characters');assert.equal((await verifyToken(jwt,'unit-test-secret-at-least-32-characters')).uid,42);assert.equal(await verifyToken(jwt,'wrong-secret'),null);
 const safe=publicUser({id:42,email:'demo@example.test',data_json:JSON.stringify({id:42,name:'Demo',passHash:'hidden',saved:[1],blocked:[2]})});assert.equal(safe.id,42);assert.equal(safe.email,'demo@example.test');assert.equal('passHash' in safe,false);
+const male=publicUser({id:43,email:'male@example.test',data_json:JSON.stringify({gender:'male'})});assert.equal(male.gender,'male');
+const female=publicUser({id:44,email:'female@example.test',data_json:JSON.stringify({gender:'female'})});assert.equal(female.gender,'female');
+const legacy=publicUser({id:45,email:'legacy@example.test',data_json:JSON.stringify({gender:'woman'})});assert.equal(legacy.gender,'female');
+const unsupported=publicUser({id:46,email:'legacy-nb@example.test',data_json:JSON.stringify({gender:'nonbinary'})});assert.equal(unsupported.gender,'');
 const tasteRow={id:42,email:'demo@example.test',data_json:JSON.stringify({name:'Demo',city:'Faisalabad',min:30000,max:60000,sleep:3,clean:3,guests:3,noise:3,type:'room',beds:1,furn:0,smoke:0,pets:0,wfh:0,veg:0,w:{sleep:3,clean:3,guests:3,noise:3},bio:'A friendly student looking for a quiet home.'})};
 const tasteEnv={roomiematch_db:{prepare:()=>({bind:()=>({run:async()=>({success:true})})})}};
 const stateResponse=await handleTaste(new Request('https://test.local/api/taste/state'),tasteEnv,'/api/taste/state',tasteRow);
