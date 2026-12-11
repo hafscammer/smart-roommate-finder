@@ -42,10 +42,11 @@ def make_moderation(n=4000, seed=21):
 
 
 class Moderator:
-    def fit(self, texts, y):
+    def fit(self, texts, y, sample_weight=None):
         self.vec = make_union(TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True, min_df=2),
                               TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 5), sublinear_tf=True, min_df=3, max_features=30000))
-        self.clf = LogisticRegression(C=10, max_iter=2000).fit(self.vec.fit_transform(texts), y)
+        X = self.vec.fit_transform(texts)
+        self.clf = LogisticRegression(C=10, max_iter=2000, class_weight="balanced").fit(X, y, sample_weight=sample_weight)
         return self
 
     def predict_all(self, texts):

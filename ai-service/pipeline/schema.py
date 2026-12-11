@@ -8,7 +8,7 @@ TAGS = ["Smoker", "Night owl", "Early bird", "Neat freak", "Easy-going", "Social
         "Quiet type", "Pet lover", "Student", "Remote worker", "Foodie", "Vegetarian"]
 DEFAULT = {"sleep": 3, "clean": 3, "guests": 3, "noise": 3, "smoke": 0, "pets": 0, "wfh": 0, "veg": 0,
            "nosmoke": 0, "nopets": 0, "furn": 0, "min": 0, "max": 0, "beds": 1, "type": "room",
-           "role": "seeker", "city": "", "stay": "6", "bio": "", "area": "", "anchor": "", "profession": ""}
+           "role": "seeker", "gender": "", "city": "", "stay": "6", "bio": "", "area": "", "anchor": "", "profession": ""}
 NUMERIC = TRAITS + FLAGS + ["nosmoke", "nopets", "furn", "min", "max", "beds"]
 
 
@@ -32,12 +32,14 @@ def norm(u):
     n["city"] = str(n["city"]).strip().lower()
     n["area"], n["anchor"], n["profession"] = str(n["area"] or ""), str(n["anchor"] or ""), str(n["profession"] or "")[:40]
     n["stay"] = num(n["stay"], 6)
-    n["type"], n["role"] = str(n["type"]), str(n["role"])
+    n["type"], n["role"], n["gender"] = str(n["type"]), str(n["role"]), str(n["gender"])
     n["id"] = u.get("id")
     return n
 
 
 def block_reason(me, o):
+    if me["gender"] and o["gender"] and me["gender"] != o["gender"]:
+        return "gender preference"
     if (me["nosmoke"] and o["smoke"]) or (o["nosmoke"] and me["smoke"]):
         return "smoking dealbreaker"
     if (me["nopets"] and o["pets"]) or (o["nopets"] and me["pets"]):

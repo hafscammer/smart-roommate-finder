@@ -1,0 +1,19 @@
+{
+ "profession": {
+  "accuracy": 1.0,
+  "labels": 48
+ },
+ "lifestyle": {
+  "accuracy": 1.0,
+  "labels": 46
+ },
+ "habits": {
+  "accuracy": 1.0,
+  "labels": 12
+ },
+ "overall": {
+  "accuracy": 1.0,
+  "labels": 106
+ },
+ "misses": []
+}

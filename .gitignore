@@ -32,3 +32,8 @@ ai-service/models/meta.json
 **/.dev.vars
 **/.dev.vars.*
 **/.wrangler/
+
+# External public datasets are fetched on demand; retain only the folder marker
+ai-service/data/external/*
+server/data/db.backup-*.json
+!ai-service/data/external/.gitkeep

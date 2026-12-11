@@ -166,6 +166,21 @@ FLAGP["pets"] += ["I have a cat named Milo"]
 FLAGP["wfh"] += ["I work remotely"]
 
 
+NEGATED = ["I'm not a night owl", "Not a morning person", "I'm not really into parties", "not a clean freak", "I'm not that social", "I'm not a heavy smoker"]
+
+
+TP["noise"][1] += ["I'm a calm and quiet person", "I like it calm at home", "I can't concentrate with noise", "quiet lifestyle"]
+TP["noise"][5] += ["I like having music on", "I'm a party person"]
+TP["sleep"][5] += ["I sleep very late", "I play games at night", "I'm up until 3 am", "I work late"]
+TP["sleep"][1] += ["I wake up at 5", "gym at 6 every morning", "I'm in bed early"]
+TP["guests"][1] += ["I rarely bring friends home", "I keep to myself"]
+TP["clean"][3] += ["I like it clean but I'm not obsessed"]
+FLAGP["nosmoke"] += ["no smoking please", "no smoking in the house"]
+FLAGP["nopets"] += ["allergic to cats", "I'm allergic to pets"]
+FLAGP["pets"] += ["I have a cat named Milo"]
+FLAGP["wfh"] += ["I work remotely"]
+
+
 PROF = {
     "Student": ["I'm a university student", "I study computer science at college", "undergraduate student", "I'm doing my masters", "I'm a student preparing for exams"],
     "Medical student": ["I'm a medical student", "I'm a med student doing clinical rotations", "final year MBBS student"],
@@ -190,7 +205,7 @@ PROF = {
 def make_extraction(n=6000, seed=11):
     """Sentence-level samples: each sample is one short sentence mentioning at most two traits or one habit flag."""
     rng = np.random.default_rng(seed)
-    keys = TRAITS + ["w_" + k for k in TRAITS] + list(FLAGP) + ["profession"]
+    keys = TRAITS + ["w_" + k for k in TRAITS] + list(FLAGP)
     Y = {k: [] for k in keys}; texts = []
 
     def trait_phrase(k, lvl, wrap):
@@ -202,7 +217,7 @@ def make_extraction(n=6000, seed=11):
         return p, imp
 
     for _ in range(n):
-        y = {k: 3 for k in TRAITS}; y.update({"w_" + k: 3 for k in TRAITS}); y.update({f: 0 for f in FLAGP}); y["profession"] = "none"
+        y = {k: 3 for k in TRAITS}; y.update({"w_" + k: 3 for k in TRAITS}); y.update({f: 0 for f in FLAGP})
         r = rng.random()
         if r < 0.55:                                            # one trait (sometimes a second one joined with "and")
             k = str(rng.choice(TRAITS)); lvl = int(rng.choice([1, 3, 5])); p, imp = trait_phrase(k, lvl, True)
@@ -213,8 +228,8 @@ def make_extraction(n=6000, seed=11):
             text = p
         elif r < 0.78:                                          # one habit / dealbreaker
             f = str(rng.choice(list(FLAGP))); y[f] = 1; text = str(rng.choice(FLAGP[f]))
-        elif r < 0.92:                                          # one profession
-            j = str(rng.choice(list(PROF))); y["profession"] = j; text = str(rng.choice(PROF[j]))
+        elif r < 0.84:                                          # negated cues stay neutral
+            text = str(rng.choice(NEGATED))
         else:                                                   # neutral: negations about self and filler
             text = str(rng.choice(NEG_SELF + FILL))
         texts.append(text)

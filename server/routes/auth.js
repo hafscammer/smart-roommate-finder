@@ -11,16 +11,17 @@ const sendVerify = u => { const t = newToken(u, "verify", 24 * 3600e3), link = `
 
 r.post("/signup", wrap(async (req, res) => {
   if (!limit("signup:" + ip(req), 10, 3600e3)) return bad(res, 429, "Too many sign-ups from this network. Try again later.");
-  const name = String(req.body.name || "").trim(), email = String(req.body.email || "").trim().toLowerCase(), pw = String(req.body.password || "");
+  const name = String(req.body.name || "").trim(), email = String(req.body.email || "").trim().toLowerCase(), pw = String(req.body.password || ""), gender = String(req.body.gender || "");
   if (name.length < 2) return bad(res, 400, "Enter your name.");
+  if (!["woman", "man", "nonbinary"].includes(gender)) return bad(res, 400, "Choose your gender to see compatible roommate suggestions.");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bad(res, 400, "Enter a valid email address.");
   if (!pwOk(pw)) return bad(res, 400, "Password needs 8+ characters with a letter and a number.");
   if (db.users.some(u => u.email === email)) return bad(res, 409, "That email is already registered. Log in instead.");
-  const u = { id: id(), email, passHash: bcrypt.hashSync(pw, 10), name, age: 22, city: "", area: "", anchor: "", min: 100, max: 300, sleep: 3, clean: 3, guests: 3, noise: 3,
+  const u = { id: id(), email, passHash: bcrypt.hashSync(pw, 10), name, gender, age: 22, country: "PK", city: "", area: "", anchor: "", min: 30000, max: 80000, sleep: 3, clean: 3, guests: 3, noise: 3,
     smoke: 0, pets: 0, nosmoke: 0, nopets: 0, role: "seeker", type: "room", beds: 1, furn: 0, bio: "", profession: "", photo: "", w: { sleep: 3, clean: 3, guests: 2, noise: 2 },
     saved: [], blocked: [], movein: "", stay: "6", done: 0, verified: 0, tv: 0, fails: 0, lockUntil: 0 };
   db.users.push(u);
-  [3, 6].forEach(from => db.requests.push({ id: id(), from, to: u.id, status: "pending", at: Date.now() })); // demo incoming requests
+  db.users.filter(d => d.id < 100 && d.id !== 1 && d.gender === u.gender).slice(0, 2).forEach(d => db.requests.push({ id: id(), from: d.id, to: u.id, status: "pending", at: Date.now() })); // demo requests respect the same-gender matching rule
   const mail = await sendVerify(u); save();
   res.status(201).json({ token: tok(u), user: self(u), ...mail });
 }));

@@ -1,4 +1,5 @@
 // AI service: keyword + questionnaire tagging, and importance-weighted similarity matching.
+const professionReader = require("./profession");
 const TRAITS = ["sleep", "clean", "guests", "noise"], LABEL = { sleep: "Sleep schedule", clean: "Cleanliness", guests: "Guests", noise: "Noise level" };
 
 function tags(u) {
@@ -20,6 +21,7 @@ function tags(u) {
 
 const sim = (a, b) => 1 - Math.abs(a - b) / 4;
 function matchCore(me, o) {
+  if (me.gender && o.gender && me.gender !== o.gender) return { s: 0, block: "gender preference" };
   if ((me.nosmoke && o.smoke) || (o.nosmoke && me.smoke)) return { s: 0, block: "smoking dealbreaker" };
   if ((me.nopets && o.pets) || (o.nopets && me.pets)) return { s: 0, block: "pets dealbreaker" };
   let n = 0, d = 0; const f = [];
@@ -54,72 +56,53 @@ async function http(path, body) {
 // Returns [{ tags, match }] aligned with `others`
 async function enrich(me, others) {
   if (!others.length) return [];
-  try { return (await http("/analyze", { me: pub(me), candidates: others.map(pub) })).results; }
+  try { return (await http("/analyze", { me: { ...pub(me), taste: me.taste || undefined }, candidates: others.map(pub) })).results; }
   catch (e) { return others.map(o => ({ tags: topTags(o), persona: "", match: { ...match(me, o), engine: "rules" } })); }
 }
-// Keyword fallback mirroring ai-service/pipeline/rules.py (used when the Python service is offline)
-const RX = {
-  sleep: [/night owl|stay up late|up late|sleep (very )?late|late[- ]night|after midnight|\b[1-3] ?am\b|night shifts?|games? at night|work late/i, /early (riser|bird)|morning person|\b[4-6] ?am\b|gym at [4-7]|in bed (by|early)|dawn|wake up early/i],
-  guests: [/\bhost(ing)?\b|friends over|game nights?|dinner parties|visit all the time|always friends|people over/i, /rarely (have|bring|invite)|homebody|no visitors|without visitors|my space|privacy|don'?t invite|keep to myself/i],
-  noise: [/loud|lively|noisy|drummer|part(y|ies)|music on/i, /quiet|calm|peaceful|silent|low volume|sensitive to noise|can'?t concentrate/i],
+// Keyword fallback (used when the Python service is offline). The patterns come from shared/lexicon.json, generated from ai-service/pipeline/rules.py
+// and occupations.py by ai-service/tools/export_lexicon.py, so both implementations stay in sync.
+const fs = require("fs"), nodePath = require("path"), SHARED = nodePath.join(__dirname, "..", "..", "shared");
+const LEX = JSON.parse(fs.readFileSync(nodePath.join(SHARED, "lexicon.json"), "utf8")), OCC = JSON.parse(fs.readFileSync(nodePath.join(SHARED, "occupations.json"), "utf8")), OC = LEX.occupations;
+const NEGRE = new RegExp(LEX.neg, "i"), CUERE = new RegExp(LEX.cue, "i"), NOTSMOKER = new RegExp(LEX.not_smoker, "i"), SENT = /(?<=[.!?;])\s+|\n+/;
+const T2C = {}; Object.entries(OCC).forEach(([c, ts]) => ts.forEach(t => (T2C[t] = c)));
+const TERMRE = new RegExp("\\b(" + Object.keys(T2C).sort((x, y) => y.length - x.length).map(t => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")(?:s|es)?\\b", "ig");
+const GENERIC = new Set(OC.generic), STOP = new Set(OC.stop), FIRST_STOP = new Set(OC.first_stop), NON_HEADS = new Set(OC.non_heads);
+const BAD_CTX = new RegExp("(?:\\b(?:my|his|her|their)\\s+(?:\\w+\\s+){0,2}(?:" + OC.rels.join("|") + ")\\b|looking for|prefer|roommate who|someone who|used to be|want to become|dream of|\\bnot an?)[^.;,]*$", "i");
+const firstCue = (sentence, pats) => { // earliest cue that is not negated
+  const hits = []; for (const [p, lvl] of pats) for (const m of sentence.matchAll(new RegExp(p, "ig"))) if (!NEGRE.test(sentence.slice(0, m.index))) hits.push([m.index, lvl]);
+  return hits.sort((x, y) => x[0] - y[0])[0];
 };
-const CLEAN_LO = /relaxed about (the )?(mess|clean)|laid[- ]?back about|not fussy|\bmessy|don'?t mind (the )?(mess|clutter)|dishes can wait/i;
-const CLEAN_HI = /\btidy|spotless|organi[sz]ed|\bneat\b|immaculate|clutter|clean every|very clean|super clean/i;
-const CUE = /\b(must|need|needs|essential|non-negotiable|important|really want|have to)\b/i;
-const JOBS = [["Medical student", /\b(medical|medicine|mbbs|bds) student\b|\bmed student\b|final[- ]year mbbs|\bdoing mbbs\b|\bstudying medicine\b/i],
-  ["Software engineering student", /\b(software engineering|computer science|computer sciences|information technology|information systems|data science) student\b|\b(bs|bsc|bachelor'?s|ms|msc|master'?s) (in )?(computer science|software engineering|information technology|data science)\b|\b(bscs|bsse|bsit|bsds) student\b|\b(studying|pursuing|majoring in) (computer science|software engineering|information technology|data science)\b|\b(doing|pursuing|enrolled in) (my )?(bscs|bsse|bsit|bsds)\b/i],
-  ["Software developer", /\b(software|web|frontend|front[- ]end|backend|back[- ]end|full[- ]stack|mobile|app) (developer|engineer)\b|\bdeveloper\b|\bprogrammer\b|\bcoder\b|\bdevops\b|\bdata scientist\b|\bqa engineer\b|\bcyber ?security\b|\bmachine learning engineer\b|\b(build|building|develop|developing) (websites|web apps|mobile apps|software|applications)\b|\bworks? in (tech|technology|software)\b/i],
-  ["Designer", /\b(graphic|ui|ux|product|fashion|interior|web) designer\b|\bdesigner\b|\billustrator\b|\banimator\b/i], ["Doctor", /\b(doctor|physician|surgeon|house officer|dentist|medical officer)\b/i],
-  ["Nurse", /\b(nurse|nursing officer|registered nurse|midwife)\b/i], ["Pharmacist", /\b(pharmacist|pharmacy technician|pharmacy assistant)\b|\bpharmacy\b/i],
-  ["Engineer", /\b(civil|mechanical|electrical|chemical|industrial|automotive|telecom|electronics|structural|environmental|petroleum|aerospace)? ?engineer\b/i], ["Architect", /\barchitect\b/i],
-  ["Teacher", /\b(school teacher|teacher|lecturer|professor|tutor|instructor|educator)\b/i], ["Finance", /\b(accountant|accounting|auditor|banker|banking|financial analyst|finance officer|investment analyst|bookkeeper|data analyst|business analyst)\b/i], ["IT professional", /\b(it support|systems administrator|system administrator|network administrator|database administrator|cloud engineer|it specialist)\b/i],
-  ["Marketing", /\b(marketing|sales|seo|digital marketing|social media|brand) (executive|manager|specialist|officer|analyst|coordinator)\b|\b(marketer|salesperson|copywriter|advertiser)\b/i],
-  ["Hospitality", /\b(chef|cook|barista|waiter|waitress|server|hotel manager|hospitality|restaurant manager|baker)\b/i], ["Lawyer", /\b(lawyer|attorney|advocate|paralegal|solicitor|legal counsel)\b/i],
-  ["Writer", /\b(writer|journalist|editor|content creator|blogger|author|reporter)\b/i], ["Entrepreneur", /\b(entrepreneur|startup founder|business owner|founder|co[- ]founder)\b/i],
-  ["Researcher", /\b(researcher|scientist|research assistant|research fellow|phd researcher)\b/i], ["Student", /\b(student|undergrad|postgrad|university student|college student)\b/i],
-  ["Government employee", /\b(civil servant|government employee|government officer|public servant|bureaucrat|public sector employee|government service|works? for the government|federal employee)\b/i], ["Police / Armed forces", /\b(police officer|soldier|army officer|navy officer|air force officer|armed forces|military officer|pakistan army|pakistan navy|pakistan air force)\b/i],
-  ["Skilled trades", /\b(electrician|plumber|mechanic|technician|welder|carpenter|technologist|hvac technician|auto mechanic|maintenance technician|machinist)\b/i],
-  ["Data / Analytics", /\b(data analyst|business intelligence analyst|bi analyst|analytics engineer|data engineer|statistician|power bi developer|tableau developer)\b/i],
-  ["Psychology / Counseling", /\b(psychologist|clinical psychologist|therapist|counsell?or|psychotherapist|mental health professional)\b/i],
-  ["Design / Media", /\b(video editor|photographer|videographer|motion designer|3d artist|3d modeler|animator|content strategist)\b/i],
-  ["Agriculture", /\b(farmer|agronomist|agricultural engineer|veterinarian|vet|animal doctor)\b/i], ["Transport / Logistics", /\b(driver|pilot|delivery rider|courier|logistics|supply chain)\b/i],
-  ["Human resources", /\b(hr|human resources|recruiter|talent acquisition)\b/i], ["Customer support", /\b(customer support|customer service|call center|help desk)\b/i], ["Real estate", /\b(real estate agent|realtor|property dealer|property consultant)\b/i], ["Unemployed", /\b(unemployed|currently not working|between jobs)\b/i]];
-function jobEvidence(text, rx) {
-  for (const m of text.matchAll(new RegExp(rx.source, rx.flags.replace("g", "") + "g"))) {
-    const start = Math.max(text.lastIndexOf(".", m.index - 1), text.lastIndexOf("!", m.index - 1), text.lastIndexOf("?", m.index - 1), text.lastIndexOf("\n", m.index - 1)) + 1;
-    const before = text.slice(start, m.index);
-    const other = /\b(my|his|her|their|our) (friend|brother|sister|father|mother|husband|wife|cousin|roommate|colleague|boss|manager|son|daughter)\b.{0,65}\b(is|are|works?|studies|studied|became|was|were)\b/i.exec(before);
-    if (other && !/\bI (am|work|study|teach|serve|run|manage)\b/i.test(before.slice(other.index + other[0].length))) continue;
-    const context = before + m[0];
-    if (/\b(not|never) (a |an )?(doctor|nurse|teacher|engineer|developer|student|lawyer|accountant|designer)\b|\b(want|hope|plan|wish|aspire) to become (a |an )?/i.test(context)) continue;
-    return m;
+function jobsOf(text) { // gazetteer + "I am a ..." pattern + first-person guards (no classifier)
+  const found = new Map(); let n = 0;
+  for (const s of String(text).split(SENT)) {
+    if (s.trim().length < 3) continue; const spans = [];
+    for (const m of s.matchAll(TERMRE)) { spans.push([m.index, m.index + m[0].length]); const c = T2C[m[1].toLowerCase()]; if (!BAD_CTX.test(s.slice(0, m.index)) && !found.has(c)) found.set(c, ++n); }
+    const um = new RegExp(OC.unk, "i").exec(s);
+    if (um) {
+      let words = um[2].split(/\s+/); const cut = words.findIndex((w, i) => i > 0 && STOP.has(w.toLowerCase())); if (cut > 0) words = words.slice(0, cut);
+      const a = um.index + um[0].length - um[2].length, last = words[words.length - 1].toLowerCase(), first = words[0].toLowerCase();
+      const ok = !(!um[1] && /^[A-Z]/.test(words[0])) && !FIRST_STOP.has(first) && !first.endsWith("ing") && !NON_HEADS.has(last) && words.some(w => w.length >= 4) && new RegExp(OC.suffix).test(last) && !spans.some(([x, y]) => a < y && a + words.join(" ").length > x) && !BAD_CTX.test(s.slice(0, a));
+      if (ok) { const label = words.map((w, i) => (i ? w.toLowerCase() : w[0].toUpperCase() + w.slice(1).toLowerCase())).join(" "); if (!found.has(label)) found.set(label, ++n); }
+    }
+    for (const [p, label] of OC.verbs) if (new RegExp(p, "i").test(s) && !found.has(label)) found.set(label, ++n);
   }
-  return null;
-}
-function jobsOf(text) {
-  let out = JOBS.filter(([, r]) => jobEvidence(text, r)).map(([l]) => l);
-  if (out.includes("Medical student") || out.includes("Software engineering student")) out = out.filter(j => j !== "Student");
-  if (out.includes("Software developer")) out = out.filter(j => j !== "Engineer");
+  let out = [...found.keys()].sort((x, y) => GENERIC.has(x) - GENERIC.has(y) || found.get(x) - found.get(y));
+  if (out.includes("Medical student") || out.includes("Teacher")) out = out.filter(l => l !== "Student");
+  if (out.includes("Software developer")) out = out.filter(l => l !== "Engineer");
   return out;
 }
 function extractLocal(bio) {
-  const text = String(bio || ""), sents = text.split(/(?<=[.!?;])\s+|\n+/).filter(s => s.trim()), traits = {}, importance = {};
+  const text = String(bio || ""), sents = text.split(SENT).filter(s => s.trim()), traits = {}, importance = {};
   for (const k of ["sleep", "clean", "guests", "noise"]) {
-    let lvl = 3, cue = false;
-    for (const s of sents) {
-      const v = k === "clean" ? (CLEAN_LO.test(s) ? 1 : CLEAN_HI.test(s) ? 5 : 3) : RX[k][0].test(s) ? 5 : RX[k][1].test(s) ? 1 : 3;
-      if (v !== 3) { lvl = v; cue = CUE.test(s); break; }
-    }
+    const pats = [[LEX.traits[k][0], 5], [LEX.traits[k][1], 1]]; let lvl = 3, cue = false;
+    for (const s of sents) { const hit = firstCue(s, pats); if (hit) { lvl = hit[1]; cue = CUERE.test(s); break; } }
     traits[k] = lvl; importance[k] = lvl !== 3 && cue ? 5 : 3;
   }
-  const t = r => (r.test(text) ? 1 : 0), nosmoke = t(/no smokers|smoke-free|non-?smokers only|can'?t live with smokers|no smoking|without smok/i);
-  const flags = { nosmoke, smoke: /\b(smoke|smoker|vape|vaping)\b/i.test(text) && !/non-?smoker|don'?t smoke|do not smoke/i.test(text) && !nosmoke ? 1 : 0,
-    pets: t(/(i have|my) (a |an )?(cat|dog|pet|rabbit|puppy|kitten)|dog lover|cat lover/i), nopets: t(/no pets|pet-free|allergic|no animals/i),
-    wfh: t(/work(ing)? (from home|remotely)|works from home|remote|freelanc|\bwfh\b/i), veg: t(/vegetarian|vegan/i) };
-  let jobs = jobsOf(text);
-  const evidence = JOBS.flatMap(([label, rx]) => { const m = jobEvidence(text, rx); return m ? [{ label, text: text.slice(Math.max(0, m.index - 35), Math.min(text.length, m.index + m[0].length + 35)), confidence: 0.96 }] : []; }).slice(0, 3);
-  if (evidence.some(x => ["Medical student", "Software engineering student"].includes(x.label))) jobs = jobs.filter(x => x !== "Student");
-  return { traits, importance, flags, profession: jobs[0] || "", professions: jobs.slice(0, 2), occupation_evidence: evidence, occupation_confidence: evidence[0]?.confidence || (jobs.length ? 0.55 : 0), tags: topTags({ ...traits, ...flags, bio: text, profession: jobs[0] || "" }) };
+  const flags = {}; for (const [k, p] of Object.entries(LEX.flags)) flags[k] = new RegExp(p, "i").test(text) ? 1 : 0;
+  flags.smoke = new RegExp(LEX.smoke, "i").test(text) && !NOTSMOKER.test(text) && !flags.nosmoke ? 1 : 0;
+  const prof = professionReader.read(text), jobs = prof.professions;
+  return { traits, importance, flags, profession: prof.profession, professions: jobs, title: prof.title, occupations: prof.occupations,
+    tags: topTags({ ...traits, ...flags, bio: text, profession: prof.profession }) };
 }
 async function extract(bio) { try { return await http("/extract", { bio }); } catch (e) { return { ...extractLocal(bio), engine: "rules" }; } }
 // Fallback for the "1 to 2 tags" rule: rare, informative tags first; nothing unless there is a description (or a profession)
@@ -138,7 +121,7 @@ async function similar(target, pool, k = 4) {
   }
 }
 async function status() {
-  try { const h = await http("/health"); return { engine: "python", label: h.label, model: h.model, version: h.version, sklearn: h.sklearn, metrics: h.metrics, trained_at: h.trained_at, n_real: h.n_real, training: h.training, last_retrain: h.last_retrain, n_profiles: h.n_profiles, n_pairs: h.n_pairs, n_events: h.n_events, collab_active: h.collab_active }; }
+  try { const h = await http("/health"); return { engine: "python", label: h.label, metrics: h.metrics, trained_at: h.trained_at, n_real: h.n_real, public_data: h.public_data || {} }; }
   catch (e) { return { engine: "local", label: "Rule-based fallback (Python service offline)" }; }
 }
 
@@ -152,7 +135,7 @@ async function moderate(text) {
     return { label, score: 0.9, action, reason: REASON[label] || "", engine: "rules" };
   }
 }
-const BASE = { faisalabad: 170, lahore: 230, islamabad: 300, london: 1000, toronto: 1050 }, TYPEF = { room: 1, studio: 1.5, flat: 2, house: 2.8 };
+const BASE = { faisalabad: 48000, lahore: 65000, islamabad: 80000, london: 1000, toronto: 1050 }, TYPEF = { room: 1, studio: 1.5, flat: 2, house: 2.8 };
 async function rent(p) {
   try { return await http("/rent", p); }
   catch (e) {
@@ -172,4 +155,8 @@ async function suggest(text, me) {
   try { return await http("/suggest", { text, me }); }
   catch (e) { const intent = (INTENTS.find(([, r]) => r.test(text)) || ["other"])[0]; return { intent, suggestions: SUG[intent].map(t => fillSug(t, me)), engine: "rules" }; }
 }
-module.exports = { tags, topTags, match, enrich, tagsFor, similar, extract, status, moderate, rent, suggest };
+// Taste Lab needs the Python service (no offline fallback on purpose: a rules-only "taste" would be a fake)
+const tasteNext = (me, taste, mode) => http("/taste/next", { me, taste, mode, seed: Math.floor(Math.random() * 1e9) });
+const tasteUpdate = (me, example, answer, taste) => http("/taste/update", { me, example, answer, taste });
+const tasteExplain = taste => http("/taste/explain", { taste });
+module.exports = { tags, topTags, match, enrich, tagsFor, similar, extract, status, moderate, rent, suggest, tasteNext, tasteUpdate, tasteExplain };

@@ -1,16 +1,21 @@
 {
   "name": "roomiematch",
-  "version": "3.1.0",
+  "version": "3.0.0",
   "description": "Smart Roommate Finder: Express API with JWT auth, Python ML pipeline (compatibility + tagging), and a responsive web client",
   "main": "server/index.js",
   "scripts": {
     "start": "node server/index.js",
     "ai": "python ai-service/app.py",
     "ai:train": "cd ai-service && python -m pipeline.train",
-    "ai:test": "cd ai-service && python -m unittest discover -s tests",
+    "ai:test": "cd ai-service && python -m unittest discover -s tests -v",
     "ai:retrain": "node server/scripts/export-interactions.js && cd ai-service && python -m pipeline.train --real data/interactions.json",
     "test": "node server/tests/smoke.js",
-    "ai:eval": "cd ai-service && python -m pipeline.evaluate"
+    "ai:eval": "cd ai-service && python -m pipeline.evaluate",
+    "ai:lexicon": "cd ai-service && python tools/export_lexicon.py",
+    "ai:fetch-data": "cd ai-service && python tools/fetch_public_datasets.py",
+    "ai:train:public": "npm run ai:fetch-data && npm run ai:train",
+    "ai:export-interactions": "node server/scripts/export-interactions.js",
+    "ai:feedback-eval": "cd ai-service && python -m pipeline.feedback_eval"
   },
   "engines": {
     "node": ">=18"

@@ -1,11 +1,14 @@
 """Inference: loads the saved artifacts (training automatically if they are missing or unreadable)."""
 import json, os
 import joblib, numpy as np, pandas as pd
-from . import rules, train
+from . import rules, synth, train
+from .places import BY_CITY
+from .taste import FEATS, Taste, sigmoid, vec
 from .embed import has_text
 from .features import FEATURES, GROUPS, baseline_score, pair_row
 from .ranker import logit as _logit, stack_matrix
 from .schema import FLAGS, TRAITS, block_reason, norm
+from .profession import Reader as ProfessionReader
 
 
 TEMP = 2.2   # display temperature: softens near-0/near-1 probabilities into a friendlier 0-100 score (ranking unchanged)
@@ -26,6 +29,8 @@ class Predictor:
         self.tagm = joblib.load(os.path.join(self.dir, "tags.joblib"))
         self.extractor = joblib.load(os.path.join(self.dir, "extract.joblib"))
         self.mod = joblib.load(os.path.join(self.dir, "moderation.joblib"))
+        self.occ = joblib.load(os.path.join(self.dir, "occupation.joblib"))
+        self.profession_reader = ProfessionReader(self.occ)
         self.rentm = joblib.load(os.path.join(self.dir, "rent.joblib"))
         self.intent = joblib.load(os.path.join(self.dir, "replies.joblib"))
         for name in ("embed", "personas", "ranker", "collab"): setattr(self, {"embed": "emb"}.get(name, name), joblib.load(os.path.join(self.dir, name + ".joblib")))
@@ -56,25 +61,52 @@ class Predictor:
         return self.tagm.top([norm(u) for u in users]) if users else []
 
     def extract(self, text):
-        """Read a free-text self-description and return lifestyle levels, importance, habit flags and AI tags."""
+        """Read a free-text self-description. Rules go first because they understand negation ("not a night owl"); the ML reader
+        fills whatever they leave open. Occupations come from the gazetteer + context classifier."""
         text = str(text or "")[:1000]
-        traits, imp, flags, jobs = self.extractor.extract(text)
-        rt, ri, rf = rules.extract_rules(text)                 # keyword safety net: only fills what the model left neutral
+        traits, imp, flags = self.extractor.extract(text)
+        rt, ri, rf = rules.extract_rules(text)
         for k in traits:
-            if traits[k] == 3 and rt[k] != 3: traits[k], imp[k] = rt[k], ri[k]
-        for f in flags: flags[f] = int(flags[f] or rf[f])
-        if flags["nosmoke"] and flags["smoke"] and not rf["smoke"]: flags["smoke"] = 0
-        # Explicit occupation phrases are more reliable than a weak multiclass guess.
-        # Do not publish weak occupation guesses from synthetic-trained text probabilities.
-        # Explicit role phrases are required until a real, calibrated occupation dataset exists.
-        evidence = rules.occupation_evidence(text)
-        rule_jobs = [x["label"] for x in evidence]
-        jobs = rule_jobs
-        if "Medical student" in jobs: jobs = [j for j in jobs if j != "Student"]
-        jobs = list(dict.fromkeys(jobs))[:2]
-        return {"traits": traits, "importance": imp, "flags": flags, "profession": jobs[0] if jobs else "", "professions": jobs,
-                "occupation_evidence": evidence, "occupation_confidence": evidence[0]["confidence"] if evidence else (0.55 if jobs else 0.0),
-                "tags": self.top_tags([{**traits, **flags, "bio": text, "w": imp, "profession": jobs[0] if jobs else ""}])[0], "engine": "ml"}
+            if rt[k] != 3: traits[k], imp[k] = rt[k], ri[k]
+        flags = {f: int(rf[f] or flags[f]) for f in flags}
+        if rules.NOT_SMOKER.search(text) or (flags["nosmoke"] and not rf["smoke"]): flags["smoke"] = 0
+        prof = self.profession_reader.read(text)
+        jobs = prof["professions"]
+        return {"traits": traits, "importance": imp, "flags": flags, "profession": prof["profession"], "professions": jobs,
+                "title": prof["title"], "occupations": prof["occupations"],
+                "tags": self.top_tags([{**traits, **flags, "bio": text, "w": imp, "profession": prof["profession"]}])[0], "engine": "ml"}
+
+    # ---- Taste Lab: personal preference learning with active questions ----
+    NAMES = ["Hira", "Omar", "Lina", "Yusuf", "Mina", "Tariq", "Zoya", "Bilal", "Sana", "Ravi", "Anya", "Jonas", "Mei", "Leo", "Farah", "Idris", "Nora", "Karim", "Elif", "Sami"]
+
+    def _example_pool(self, m, rng, k):
+        pool = []
+        for _ in range(k):
+            e = {x: y for x, y in synth.gen_user(rng).items() if not x.startswith("_")}
+            e["city"] = m["city"] or e["city"]; areas = [p["id"] for p in BY_CITY.get(e["city"], []) if p["kind"] == "area"]
+            e.update(area=str(rng.choice(areas)) if areas else "", anchor="", profession="", name=str(rng.choice(self.NAMES)), age=int(rng.integers(20, 35)), id=-int(rng.integers(1, 10 ** 9)), movein="")
+            pool.append(e)
+        return pool
+
+    def _taste_x(self, m, tm, examples):
+        tags = self.tagm.all(examples)
+        return np.array([vec(pair_row(m, e, tm, t)) for e, t in zip(examples, tags)])
+
+    def taste_next(self, me, taste, mode="active", seed=0, k=40):
+        """Pick the next made-up profile to show. mode: active (uncertainty sampling), thompson, random."""
+        m = norm(me); t = Taste.from_dict(taste); rng = np.random.default_rng(seed); tm = self.tagm.all([m])[0]
+        pool = self._example_pool(m, rng, k); X = self._taste_x(m, tm, pool)
+        i = int(rng.integers(len(pool))) if mode == "random" else int(np.argmax(X @ t.sample(rng))) if mode == "thompson" else int(np.argmax(t.acquisition(X)))
+        e = pool[i]; show = ["id", "name", "age", "city", "role", "type", "beds", "furn", "min", "max", "sleep", "clean", "guests", "noise", "smoke", "pets", "wfh", "veg", "nosmoke", "nopets", "w", "bio", "stay", "area", "anchor", "movein"]
+        return {"example": {**{x: e[x] for x in show}, "tags": self.top_tags([e])[0]}, "mode": mode, "uncertainty": round(float(t.var(X[i:i + 1])[0]), 3), "guess": round(float(t.prob(X[i:i + 1])[0]), 3)}
+
+    def taste_update(self, me, example, answer, taste):
+        m = norm(me); e = norm(example); e["id"] = example.get("id"); t = Taste.from_dict(taste)
+        x = self._taste_x(m, self.tagm.all([m])[0], [e])[0]; guess = float(t.prob(x)[0]); agreed = t.update(x, 1 if answer else 0)
+        return {"taste": t.to_dict(), "agreed": bool(agreed), "guess": round(guess, 3), "explain": t.explain(), "accuracy": round(t.hit / max(t.n, 1), 3)}
+
+    def taste_explain(self, taste):
+        t = Taste.from_dict(taste); return {"explain": t.explain(), "n": t.n, "accuracy": round(t.hit / max(t.n, 1), 3)}
 
     def score(self, me, others):
         """Return (matches, tags) per candidate. tags = the 1-2 display tags. match = {s (mutual), you, them, rank, persona, f, km...} or {s: 0, block}."""
@@ -95,6 +127,9 @@ class Predictor:
             lp, lq = _logit(self.compat.predict_proba(X)[:, 1]), _logit(self.compat.predict_proba(R)[:, 1])
             base = np.array([baseline_score(m, O[i]) for i in live])
             rk = self.ranker.score(stack_matrix(lp, lq, base, X)) if self.meta["metrics"]["ranking"]["choice"] == "ltr" else (lp + lq) / 2
+            tz = me.get("taste") if isinstance(me, dict) else None; taste = Taste.from_dict(tz) if tz else None; tp = None
+            if taste is not None and taste.n > 0:                                  # personal re-ranking grows with the number of answers (full weight after 12)
+                pl = X[FEATS].to_numpy(float) @ taste.m; tp = taste.prob(X[FEATS].to_numpy(float)); rk = rk + min(1.0, taste.n / 12) * (pl - pl.mean())
             gain = {}
             for g, vals in GROUPS.items():                    # counterfactual: how much better if this factor were perfect?
                 Xc = X.copy()
@@ -106,6 +141,7 @@ class Predictor:
                 f = sorted(([g, round(float(1 - min(1.0, max(0.0, gain[g][k]) / 3.0)), 3)] for g in GROUPS if not (g == "Commute" and no_km[k])), key=lambda x: -x[1])
                 res[i] = {"s": sg((lp[k] + lq[k]) / 2), "you": sg(lp[k]), "them": sg(lq[k]), "rank": round(float(rk[k]), 4), "persona": persona(O[i]), "f": f, "engine": "ml",
                           "area_km": _num(X["area_km"].iat[k]), "commute_km": _num(X["commute_km"].iat[k]), "commute_km_rev": _num(X["commute_km_rev"].iat[k])}
+                if tp is not None and taste.n >= 6: res[i]["taste"] = {"s": int(round(100 * float(tp[k]))), "n": taste.n}
         return res, top
 
     def similar(self, target, pool, k=6):

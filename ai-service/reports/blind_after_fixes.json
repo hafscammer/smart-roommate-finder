@@ -1,0 +1,26 @@
+{
+ "profession": {
+  "accuracy": 0.973,
+  "labels": 37
+ },
+ "lifestyle": {
+  "accuracy": 1.0,
+  "labels": 35
+ },
+ "habits": {
+  "accuracy": 1.0,
+  "labels": 7
+ },
+ "overall": {
+  "accuracy": 0.987,
+  "labels": 79
+ },
+ "misses": [
+  {
+   "text": "I'm a stand-up comedian, so late nights and lots of friends round, I'm",
+   "field": "profession",
+   "expected": "Comedian",
+   "got": "Stand-up comedian"
+  }
+ ]
+}

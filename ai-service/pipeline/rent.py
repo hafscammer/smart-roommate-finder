@@ -8,7 +8,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder
 from .places import BY_CITY
 
-BASE = {"faisalabad": 170, "lahore": 230, "islamabad": 300, "london": 1000, "toronto": 1050}
+BASE = {"faisalabad": 48000, "lahore": 65000, "islamabad": 80000, "london": 1000, "toronto": 1050}
 TYPE_F = {"room": 1.0, "studio": 1.5, "flat": 2.0, "house": 2.8}
 QS = (0.15, 0.5, 0.85)
 

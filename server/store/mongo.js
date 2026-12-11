@@ -1,5 +1,5 @@
 // MongoDB persistence for the in-memory working set: load everything at start, write changed documents back (debounced).
-const COLS = ["users", "requests", "messages", "reports", "feedback"];
+const COLS = ["users", "requests", "messages", "reports"];
 module.exports = async function mongoAdapter(url, dbName) {
   const { MongoClient } = require("mongodb");
   const client = new MongoClient(url); await client.connect();

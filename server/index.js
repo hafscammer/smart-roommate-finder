@@ -12,12 +12,13 @@ async function main() {
   app.use("/api/requests", require("./routes/requests"));
   app.use("/api/messages", require("./routes/messages"));
   app.use("/api/admin", require("./routes/admin"));
+  app.use("/api/taste", require("./routes/taste"));
   app.post("/api/ws/ticket", auth, (req, res) => res.json({ ticket: rt.issueTicket(req.uid) }));
   app.get("/api/places", (req, res) => res.json(places.forCity(req.query.city)));
   app.use("/photos", express.static(require("./services/photos").dir, { index: false, maxAge: "1d" }));
   app.get("/api/ai/status", async (req, res) => res.json(await require("./services/ai").status()));
   app.use("/api", (req, res) => res.status(404).json({ error: "Not found" }));
-  app.use(express.static(path.join(__dirname, "..", "client")));
+  app.use(express.static(path.join(__dirname, "..", "client"), { setHeaders(res, p) { if (p.endsWith(".html")) res.setHeader("Cache-Control", "no-store"); } }));
   app.use((err, req, res, next) => res.status(err.status || 500).json({ error: err.status ? "Bad request." : "Server error." }));
 
   const server = http.createServer(app);

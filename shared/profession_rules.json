@@ -1,0 +1,512 @@
+{
+  "_about": "Rules used by BOTH ai-service/pipeline/profession.py and server/services/profession.js. Patterns use only the regex subset shared by Python and JavaScript (no named groups, no inline flags); they are matched case-insensitively unless a key says otherwise.",
+  "acronyms": [
+    "qa",
+    "ux",
+    "ui",
+    "hr",
+    "seo",
+    "it",
+    "ml",
+    "ai",
+    "nlp",
+    "sre",
+    "sqa",
+    "bpo",
+    "csr",
+    "ngo",
+    "dj",
+    "ceo",
+    "cto",
+    "cfo",
+    "coo",
+    "bi",
+    "dba",
+    "swe",
+    "sde",
+    "sdet",
+    "mbbs",
+    "cs"
+  ],
+  "special_case": {
+    "devops": "DevOps",
+    "mlops": "MLOps",
+    "youtuber": "YouTuber",
+    "ios": "iOS",
+    "ux/ui": "UX/UI",
+    "ui/ux": "UI/UX",
+    "3d": "3D",
+    "mbbs": "MBBS"
+  },
+  "title_alias": {
+    "swe": "Software engineer",
+    "sde": "Software engineer",
+    "sdet": "Software engineer in test",
+    "sre": "Site reliability engineer",
+    "software dev": "Software developer",
+    "web dev": "Web developer",
+    "full stack dev": "Full-stack developer",
+    "full-stack dev": "Full-stack developer",
+    "backend dev": "Backend developer",
+    "back-end dev": "Backend developer",
+    "frontend dev": "Frontend developer",
+    "front-end dev": "Frontend developer",
+    "mobile dev": "Mobile developer",
+    "app dev": "App developer",
+    "ml engineer": "Machine learning engineer",
+    "mlops engineer": "MLOps engineer",
+    "physio": "Physiotherapist",
+    "med student": "Medical student",
+    "mbbs student": "Medical student",
+    "cop": "Police officer",
+    "vet": "Veterinarian",
+    "csr": "Customer service representative",
+    "bpo agent": "Call centre agent",
+    "call center agent": "Call centre agent",
+    "quant": "Quantitative analyst",
+    "dba": "Database administrator",
+    "realtor": "Real estate agent"
+  },
+  "seniority": [
+    [
+      "\\b(?:junior|jr\\.?|entry[- ]level|fresher|fresh\\s+grad(?:uate)?|trainee)\\b",
+      "Junior"
+    ],
+    [
+      "\\bmid[- ]?level\\b",
+      "Mid-level"
+    ],
+    [
+      "\\b(?:senior|sr\\.?)\\b",
+      "Senior"
+    ],
+    [
+      "\\b(?:lead|principal|staff)\\b",
+      "Lead"
+    ],
+    [
+      "\\b(?:head\\s+of|chief|director\\s+of)\\b",
+      "Head"
+    ]
+  ],
+  "employment": [
+    [
+      "\\bfreelanc\\w*|\\bself[- ]employed\\b|\\bindependent\\s+contractor\\b",
+      "Freelance"
+    ],
+    [
+      "\\bfull[- ]?time\\b",
+      "Full-time"
+    ],
+    [
+      "\\bpart[- ]?time\\b",
+      "Part-time"
+    ],
+    [
+      "\\bcontract(?:or|ual)?\\b",
+      "Contract"
+    ]
+  ],
+  "side": "\\b(?:also|on\\s+the\\s+side|side\\s+(?:job|gig|hustle)|moonlight\\w*|part[- ]?time|plus|and\\s+(?:i\\s+)?(?:also\\s+)?(?:do|run|work)s?)\\b",
+  "seeking": "\\b(?:looking|searching|hunting|applying)\\s+for\\s+(?:a\\s+)?(?:new\\s+)?(?:job|work|roles?|positions?|opportunit\\w+)(?:\\s+(?:as|in))?\\s*(?:an?\\s+)?$",
+  "past_or_other": "(?:\\b(?:my|his|her|their)\\s+(?:\\w+\\s+){0,2}(?:mother|mom|mum|father|dad|sister|brother|friend|cousin|husband|wife|partner|uncle|aunt|neighbou?r|roommate|flatmate|boss|girlfriend|boyfriend|son|daughter|colleague)\\b|looking\\s+for\\s+(?:an?\\s+)?(?:\\w+\\s+){0,2}(?:flat|room|roommate|flatmate|housemate|place)|(?:roommate|flatmate|housemate)\\s+(?:who|that)|someone\\s+who|prefer|used\\s+to\\s+be|former|ex-|previously|want\\s+to\\s+become|dream\\s+of|hope\\s+to\\s+become|aspiring|\\bnot\\s+an?\\b)(?:(?!\\b(?:but|while|whereas|though|i'm|i\\s+am|im)\\b)[^.;,])*$",
+  "work_verbs": "(?:i\\s*am|i'm|im|work(?:s|ing)?\\s+as|currently|now|as|by\\s+profession|by\\s+day)",
+  "gated": [
+    {
+      "aliases": [
+        "dev",
+        "web dev",
+        "full stack dev",
+        "full-stack dev",
+        "backend dev",
+        "back-end dev",
+        "frontend dev",
+        "front-end dev",
+        "mobile dev",
+        "python dev",
+        "java dev",
+        "react dev",
+        "software dev",
+        "game dev"
+      ],
+      "title": "Software developer",
+      "family": "Software developer"
+    },
+    {
+      "aliases": [
+        "swe",
+        "sde"
+      ],
+      "title": "Software engineer",
+      "family": "Software developer"
+    },
+    {
+      "aliases": [
+        "ca"
+      ],
+      "title": "Chartered accountant",
+      "family": "Accountant"
+    },
+    {
+      "aliases": [
+        "pm"
+      ],
+      "title": "Product manager",
+      "family": "Product manager",
+      "only_if_near": "product|app|roadmap|startup|tech"
+    },
+    {
+      "aliases": [
+        "hr"
+      ],
+      "title": "HR professional",
+      "family": "HR"
+    },
+    {
+      "aliases": [
+        "it guy",
+        "it girl",
+        "it person"
+      ],
+      "title": "IT professional",
+      "family": "IT professional"
+    }
+  ],
+  "verbs": [
+    [
+      "\\bi\\s+do\\s+(?:digital|online|social\\s+media|performance)\\s+marketing\\b",
+      "Digital marketer",
+      "Marketing specialist"
+    ],
+    [
+      "\\bi\\s+(?:also\\s+)?do\\s+(?:freelance\\s+)?(?:graphic|web|ui|ux|logo)\\s+design(?:ing)?\\b",
+      "Designer",
+      "Designer"
+    ],
+    [
+      "\\bi\\s+do\\s+(?:freelance\\s+)?(?:content\\s+writing|copywriting)\\b",
+      "Content writer",
+      "Writer"
+    ],
+    [
+      "\\bi\\s+do\\s+(?:freelance\\s+)?video\\s+editing\\b",
+      "Video editor",
+      "Video editor"
+    ],
+    [
+      "\\bi\\s+do\\s+(?:freelance\\s+)?(?:wedding\\s+)?photography\\b",
+      "Photographer",
+      "Photographer"
+    ],
+    [
+      "\\bi\\s+(?:write|build|develop)\\s+(?:code|software|apps?|websites?)\\b",
+      "Software developer",
+      "Software developer"
+    ],
+    [
+      "\\bi\\s+code\\s+(?:for\\s+a\\s+living|professionally)\\b",
+      "Software developer",
+      "Software developer"
+    ],
+    [
+      "\\bi\\s+work\\s+in\\s+(?:the\\s+)?(?:it|i\\.t\\.|tech|software)\\b(?:\\s+(?:industry|sector|field|department))?",
+      "IT professional",
+      "IT professional"
+    ],
+    [
+      "\\bi\\s+work\\s+in\\s+(?:a\\s+)?(?:call\\s+cent(?:er|re)|bpo)\\b",
+      "Call centre agent",
+      "Customer support"
+    ],
+    [
+      "\\bi\\s+work\\s+(?:in|at)\\s+(?:a\\s+|the\\s+)?(?:hospital|clinic|pharmacy|healthcare)\\b",
+      "Healthcare worker",
+      "Healthcare worker"
+    ],
+    [
+      "\\bi\\s+work\\s+in\\s+(?:the\\s+)?(?:banking|finance|financial)\\b(?:\\s+(?:industry|sector))?",
+      "Finance professional",
+      "Banker"
+    ],
+    [
+      "\\bi\\s+work\\s+in\\s+(?:the\\s+)?(?:marketing|advertising)\\b",
+      "Marketing professional",
+      "Marketing specialist"
+    ],
+    [
+      "\\bi\\s+work\\s+in\\s+(?:the\\s+)?(?:hospitality|hotels?)\\b",
+      "Hospitality staff",
+      "Hotel staff"
+    ],
+    [
+      "\\bi\\s+work\\s+in\\s+(?:a\\s+|the\\s+)?(?:retail|shop|store|supermarket)\\b",
+      "Retail staff",
+      "Retail"
+    ],
+    [
+      "\\bi\\s+work\\s+in\\s+(?:the\\s+)?construction\\b",
+      "Construction worker",
+      "Construction worker"
+    ],
+    [
+      "\\bi\\s+work\\s+in\\s+(?:the\\s+)?(?:law|legal)\\b(?:\\s+(?:industry|sector|field))?",
+      "Legal professional",
+      "Lawyer"
+    ],
+    [
+      "\\bi\\s+work\\s+in\\s+(?:the\\s+)?(?:education|teaching)\\b",
+      "Education professional",
+      "Teacher"
+    ]
+  ],
+  "student": {
+    "noun": "(?:student|students|undergrad|undergraduate|postgrad|postgraduate|grad\\s+student)",
+    "level_words": [
+      "first",
+      "second",
+      "third",
+      "fourth",
+      "fifth",
+      "final",
+      "last",
+      "1st",
+      "2nd",
+      "3rd",
+      "4th",
+      "5th",
+      "year",
+      "years",
+      "senior",
+      "junior",
+      "sophomore",
+      "freshman",
+      "undergrad",
+      "undergraduate",
+      "postgrad",
+      "postgraduate",
+      "graduate",
+      "grad",
+      "masters",
+      "master's",
+      "masters'",
+      "bachelors",
+      "bachelor's",
+      "phd",
+      "mba",
+      "college",
+      "university",
+      "high",
+      "school",
+      "full-time",
+      "part-time",
+      "full",
+      "part",
+      "time",
+      "medical"
+    ],
+    "skip_words": [
+      "a",
+      "an",
+      "the",
+      "my",
+      "i",
+      "i'm",
+      "im",
+      "am",
+      "is",
+      "was",
+      "are",
+      "and",
+      "or",
+      "but",
+      "so",
+      "also",
+      "just",
+      "still",
+      "currently",
+      "now",
+      "only",
+      "really",
+      "very",
+      "not",
+      "no",
+      "good",
+      "great",
+      "busy",
+      "quiet",
+      "tired",
+      "bad",
+      "serious",
+      "hard",
+      "working",
+      "full",
+      "new",
+      "old",
+      "former",
+      "ex",
+      "year",
+      "years",
+      "each",
+      "every",
+      "other",
+      "another",
+      "that",
+      "this",
+      "some"
+    ],
+    "level_re": "\\b(?:(\\d+)(?:st|nd|rd|th)[- ]year|(first|second|third|fourth|fifth|final|last)[- ]year|(undergrad(?:uate)?|postgrad(?:uate)?|phd|doctoral|mba)|(masters?|master's|bachelor'?s))\\b",
+    "study_re": "\\b(?:study|studying|majoring\\s+in|major\\s+in|(?:masters?|master's|bachelor'?s|bs|bsc|ms|msc|ba|ma|phd|degree|diploma|mba)\\s+in|doing\\s+(?:my\\s+)?(?:an?\\s+)?(?:masters?|master's|bachelor'?s|bs|bsc|ms|msc|ba|ma|phd|degree|diploma)\\s+in|student\\s+of)\\s+((?:[a-z][a-z&/'-]*\\s+){0,3}[a-z][a-z&/'-]*)",
+    "field_stop": [
+      "at",
+      "in",
+      "from",
+      "and",
+      "but",
+      "so",
+      "while",
+      "for",
+      "with",
+      "to",
+      "who",
+      "which",
+      "because",
+      "currently",
+      "now",
+      "at",
+      "on",
+      "as",
+      "i",
+      "i'm",
+      "a",
+      "an",
+      "the",
+      "of",
+      "lot",
+      "all",
+      "every",
+      "late",
+      "hard",
+      "too",
+      "much",
+      "most",
+      "till",
+      "until",
+      "since",
+      "after",
+      "before",
+      "during",
+      "when",
+      "where"
+    ],
+    "field_alias": {
+      "cs": "Computer science",
+      "cse": "Computer science",
+      "comp sci": "Computer science",
+      "compsci": "Computer science",
+      "se": "Software engineering",
+      "it": "Information technology",
+      "ee": "Electrical engineering",
+      "ai": "Artificial intelligence",
+      "ds": "Data science",
+      "bba": "Business administration",
+      "mba": "Business administration",
+      "business": "Business",
+      "mbbs": "Medicine",
+      "bds": "Dentistry",
+      "llb": "Law",
+      "maths": "Mathematics",
+      "math": "Mathematics",
+      "econ": "Economics",
+      "psych": "Psychology",
+      "bio": "Biology",
+      "chem": "Chemistry",
+      "eng": "Engineering",
+      "engg": "Engineering",
+      "arch": "Architecture"
+    },
+    "medical_fields": [
+      "medicine",
+      "mbbs",
+      "medical",
+      "med",
+      "doctor"
+    ],
+    "cues": [
+      [
+        "\\bdoing\\s+(?:my\\s+)?(?:ca|acca|cfa|cma|cpa)\\b(?:\\s+(?:articleship|exams?|course|part|level\\s*\\d))?",
+        "Accounting"
+      ],
+      [
+        "\\bmbbs\\b",
+        "Medicine"
+      ],
+      [
+        "\\bi\\s+(?:go|attend)\\s+(?:to\\s+)?(?:college|university|uni|school)\\b",
+        ""
+      ],
+      [
+        "\\b(?:in|at)\\s+(?:my\\s+)?(?:\\d+(?:st|nd|rd|th)|first|second|third|fourth|final)\\s+(?:year|semester|sem)\\b",
+        ""
+      ]
+    ]
+  },
+  "org": {
+    "capitalised": "(?:\\bat|\\bwork(?:s|ing)?\\s+(?:for|with)|@)\\s+((?:[A-Z][\\w&.'-]*)(?:\\s+(?:[A-Z][\\w&.'-]*|of|&)){0,3})",
+    "typed": "\\b(?:at|for)\\s+(?:an?\\s+|the\\s+)?((?:[\\w-]+\\s+){0,2}(?:bank|hospital|clinic|school|college|university|startup|start-up|firm|company|agency|factory|restaurant|cafe|café|studio|lab|ministry|office|corporation|multinational|ngo|store|shop|airline|institute|insurance\\s+company|law\\s+firm|ad\\s+agency))\\b",
+    "not_org": [
+      "i",
+      "i'm",
+      "im",
+      "my",
+      "night",
+      "home",
+      "work",
+      "the",
+      "a",
+      "an",
+      "this",
+      "that",
+      "least",
+      "first",
+      "last",
+      "once",
+      "times",
+      "moment",
+      "present",
+      "all",
+      "weekends",
+      "weekend",
+      "monday",
+      "tuesday",
+      "wednesday",
+      "thursday",
+      "friday",
+      "saturday",
+      "sunday",
+      "january",
+      "february",
+      "march",
+      "april",
+      "may",
+      "june",
+      "july",
+      "august",
+      "september",
+      "october",
+      "november",
+      "december",
+      "lahore",
+      "karachi",
+      "islamabad",
+      "london",
+      "toronto",
+      "dubai",
+      "manchester",
+      "faisalabad",
+      "rawalpindi",
+      "peshawar",
+      "multan"
+    ],
+    "carry": "^\\s*(?:i\\s+)?(?:am\\s+)?(?:work|working|works)\\s+(?:at|for)\\b"
+  }
+}

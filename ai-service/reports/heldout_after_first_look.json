@@ -1,0 +1,44 @@
+{
+ "profession": {
+  "accuracy": 0.917,
+  "labels": 48
+ },
+ "lifestyle": {
+  "accuracy": 1.0,
+  "labels": 46
+ },
+ "habits": {
+  "accuracy": 1.0,
+  "labels": 12
+ },
+ "overall": {
+  "accuracy": 0.962,
+  "labels": 106
+ },
+ "misses": [
+  {
+   "text": "I'm a night owl and I like loud music while I cook. Not a morning pers",
+   "field": "profession",
+   "expected": "",
+   "got": "Chef"
+  },
+  {
+   "text": "I'm vegetarian and allergic to cats, so no pets please. I work at a ba",
+   "field": "profession",
+   "expected": "Banker",
+   "got": ""
+  },
+  {
+   "text": "I'm studying computer science at university and I game with friends on",
+   "field": "profession",
+   "expected": "Student",
+   "got": "Studying computer science"
+  },
+  {
+   "text": "Currently unemployed and looking for work, so I'm home most days. Easy",
+   "field": "profession",
+   "expected": "Job seeker",
+   "got": "Home most days"
+  }
+ ]
+}

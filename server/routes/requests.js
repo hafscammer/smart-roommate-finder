@@ -19,6 +19,7 @@ r.get("/", wrap(async (req, res) => {
 r.post("/", auth.verified, wrap(async (req, res) => {
   const me = user(req.uid), to = +req.body.to, o = user(to);
   if (!o || o.id === me.id) return res.status(400).json({ error: "Choose another person." });
+  if (!me.gender || !o.gender || me.gender !== o.gender) return res.status(403).json({ error: "Roommate requests are limited to profiles in the same gender group." });
   if (me.blocked.includes(to) || o.blocked.includes(me.id)) return res.status(403).json({ error: "You cannot contact this person." });
   const m = (await ai.enrich(me, [o]))[0].match;
   if (m.block) return res.status(400).json({ error: "You and this person have a dealbreaker conflict." });
@@ -32,6 +33,8 @@ r.post("/", auth.verified, wrap(async (req, res) => {
 r.post("/:id/respond", (req, res) => {
   const q = db.requests.find(x => x.id === +req.params.id);
   if (!q || q.to !== req.uid) return res.status(404).json({ error: "Request not found." });
+  const sender = user(q.from); const recipient = user(q.to);
+  if (!sender || !recipient || !sender.gender || sender.gender !== recipient.gender) return res.status(403).json({ error: "This request does not meet the same-gender roommate matching rule." });
   if (live(q) !== "pending") return res.status(409).json({ error: "This request is no longer pending." });
   if (!["accept", "decline"].includes(req.body.action)) return res.status(400).json({ error: "Invalid action." });
   q.status = req.body.action === "accept" ? "accepted" : "declined"; save(); rt.send(q.from, { type: q.status, by: pub(user(q.to)) }); res.json(q);
