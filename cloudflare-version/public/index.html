@@ -1,14 +1,15 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <title>RoomieMatch – Smart Roommate Finder</title>
-<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=20261211c">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=20261209a">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#706fe8">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&family=DM+Sans:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="css/styles.css?v=20261211d">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap">
+<link rel="stylesheet" href="css/styles.css?v=20261211b">
+<script>try{var t=localStorage.getItem("rm_theme");if(t)document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 </head><body class="out rm-preloading">
 <div id="rm-preloader" class="rm-preloader" role="status" aria-label="Loading RoomieMatch">
   <div class="rm-preloader-glow" aria-hidden="true"></div>
@@ -37,25 +38,8 @@
   </div>
 </div>
 <div class="shell"><aside id="side"></aside><div class="content"><div id="banner"></div><main id="app"></main></div></div>
+<button id="sidebar-toggle" class="g ic" data-act="sidebar-toggle" aria-label="Collapse sidebar" aria-pressed="false" title="Collapse sidebar"></button>
+<button id="theme" class="g ic" data-act="theme" aria-label="Toggle night mode"></button>
 <div id="toast" role="status" aria-live="polite"></div>
-<script type="module" src="js/main.js?v=20261211c"></script>
-
-<script>
-(() => {
-  let finished = false;
-  const finish = () => {
-    if (finished) return;
-    finished = true;
-    const pre = document.getElementById("rm-preloader");
-    document.body.classList.remove("rm-preloading");
-    document.body.classList.add("rm-ready");
-    if (!pre) return;
-    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) { pre.remove(); return; }
-    pre.classList.add("is-leaving");
-    window.setTimeout(() => pre.remove(), 700);
-  };
-  window.addEventListener("load", () => window.setTimeout(finish, 950), { once: true });
-  window.setTimeout(finish, 5000);
-})();
-</script>
+<script type="module" src="js/main.js?v=20261211b"></script>
 </body></html>

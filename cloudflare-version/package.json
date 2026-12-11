@@ -7,7 +7,7 @@
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "cf:whoami": "wrangler whoami",
-    "check": "node --check worker/index.js && node --check worker/auth.js && node --check worker/people.js && node --check worker/requests.js && node --check worker/messages.js && node --check worker/ai.js && node --check worker/hub.js && node --check worker/places.js && node --check public/js/main.js && node --check public/js/api.js && node --check public/js/ws.js",
+    "check": "node --check worker/index.js && node --check worker/auth.js && node --check worker/people.js && node --check worker/requests.js && node --check worker/messages.js && node --check worker/taste.js && node --check worker/ai.js && node --check worker/hub.js && node --check worker/places.js && node --check public/js/main.js && node --check public/js/api.js && node --check public/js/ws.js",
     "test": "node scripts/smoke.mjs"
   },
   "dependencies": {
