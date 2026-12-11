@@ -1,0 +1,15 @@
+{
+  "name": "RoomieMatch \u2014 Smart Roommate Finder",
+  "short_name": "RoomieMatch",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f5fa",
+  "theme_color": "#706fe8",
+  "icons": [
+    {
+      "src": "/favicon.svg?v=20261211c",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
