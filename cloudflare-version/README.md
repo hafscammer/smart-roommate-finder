@@ -11,7 +11,8 @@ This is a separate Cloudflare Workers + D1 conversion (v3.2.0-cf.2). It does not
 - Places lookup and distance calculations.
 - Profile photo validation; new photo data URLs are stored in the user's D1 `data_json` (300 KB limit). Existing `/photos/*` files are served from `public/photos`.
 - Basic rule-based moderation and smart-reply suggestions.
-- Honest AI status: this Worker does **not** load the Python scikit-learn `.joblib` models, run Python inference, or retrain models. Feedback is retained in D1 for later offline work.\n- Role-aware admin workspace: an operator-controlled `ADMIN_EMAILS` allowlist grants the Admin dashboard and AI Lab. Test Lab remains available to every signed-in user and stores up to 12 private interests per account. Admin overview, user directory, and reports are read-only in this release.
+- Honest AI status: this Worker does **not** load the Python scikit-learn `.joblib` models, run Python inference, or retrain models. Feedback is retained in D1 for later offline work.
+- Role-aware admin workspace: an operator-controlled `ADMIN_EMAILS` allowlist grants the Admin dashboard and AI Lab. Test Lab remains available to every signed-in user and stores up to 12 private interests per account. Admin overview, user directory, and reports are read-only in this release.
 
 ## Deliberate limitations
 
@@ -62,7 +63,9 @@ Paste the same strong secret used by the existing migration if preserving active
 - `GET /api/people/:id`, `GET /api/people/:id/similar`, `POST /api/people/:id/feedback|save|block|report`
 - `GET|POST /api/requests`, `POST /api/requests/:id/respond`
 - `GET /api/messages`, `GET /api/messages/unread`, `POST /api/messages/suggest`, `GET|POST /api/messages/:userId`
-- `GET /api/places?city=...`, `GET /api/ai/status`, `POST /api/ws/ticket`, WebSocket `/ws`\n- `GET|PUT /api/taste/interests` (private, per-account interests; available to all signed-in users)\n- `GET /api/admin/overview|users|reports` (administrator allowlist only); `POST /api/admin/retrain` (requires external Python AI service configuration)
+- `GET /api/places?city=...`, `GET /api/ai/status`, `POST /api/ws/ticket`, WebSocket `/ws`
+- `GET|PUT /api/taste/interests` (private, per-account interests; available to all signed-in users)
+- `GET /api/admin/overview|users|reports` (administrator allowlist only); `POST /api/admin/retrain` (requires external Python AI service configuration)
 - Admin retraining is only available when a separate Python AI service and its tokens are configured; the Cloudflare Worker itself does not train models.
 
 ## Notes about the source archives
