@@ -21,13 +21,8 @@ const validPhone=value=>{const phone=String(value||"").trim();if(!/^\+[1-9]\d{7,
 export async function handlePeople(request,env,path,authRow){const db=env.roomiematch_db,me=publicUser(authRow),url=new URL(request.url),method=request.method;let body={};
  // Save and block are body-less POST actions from the frontend. Only parse a body
  // when the route actually consumes one; an empty POST must not fail JSON parsing.
- const bodyRequired = method !== "GET" && (
-   path === "/api/people/me" ||
-   path === "/api/people/tags" ||
-   path === "/api/people/extract" ||
-   path === "/api/people/price" ||
-   /\/feedback$/.test(path) || /\/report$/.test(path)
- );
+ const bodyRequired = (method==="PUT"&&path==="/api/people/me") ||
+   (method==="POST"&&(path==="/api/people/tags"||path==="/api/people/extract"||path==="/api/people/price"||/\/feedback$/.test(path)||/\/report$/.test(path)));
  if(bodyRequired){try{body=await request.json();}catch{return json({error:"Invalid request body."},400);}}
  try{
   if(path==="/api/people"&&method==="GET"){
