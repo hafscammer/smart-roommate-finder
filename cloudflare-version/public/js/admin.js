@@ -7,6 +7,8 @@ const number = value => Number(value || 0).toLocaleString();
 const titles = {overview:"Overview",users:"User directory",reports:"Reports",cms:"Content management",analytics:"Business reports",exports:"Exports & backups",audit:"Audit log","ai-lab":"AI Lab"};
 let currentUser = null;
 let activeTab = "";
+let auditDays = 1;
+let auditType = "all";
 let renderSequence = 0;
 
 function toast(message) {
@@ -95,15 +97,14 @@ async function aiLab() {
     <section class="panel"><div class="panel-heading"><div><h2>Approved public training data</h2><p class="subtle">Only verified CC0/public-domain sources should be ingested.</p></div><span class="status-pill">${sources.length ? "SOURCES RECORDED" : "NO SOURCES"}</span></div>${sourceRows || '<p class="subtle">No approved external datasets are recorded in this model build.</p>'}<div class="ai-tiles"><div class="ai-tile"><b>${number(publicData.occupation_titles)}</b><small>Occupation title records</small></div><div class="ai-tile"><b>${number(publicData.moderation_examples)}</b><small>Moderation text examples</small></div></div></section>`;
 }
 async function auditLog(){
- const params=new URLSearchParams(location.search);
- const days=Math.min(30,Math.max(1,Number(params.get("auditDays"))||1));
- const kind=params.get("auditType")==="report"?"report":"all";
+ const days=auditDays;
+ const kind=auditType;
  const rows=await api("/admin/audit?days="+days+"&type="+kind);
  const body=rows.map(r=>`<tr><td>${r.created_at?esc(new Date(r.created_at).toLocaleString()):"—"}</td><td>${esc(r.actor_email)}</td><td><span class="status-pill">${esc(r.action)}</span></td><td>${esc(r.target_type)} #${esc(r.target_id??"—")}</td><td>${esc(r.detail||"—")}</td></tr>`);
  app.innerHTML=pageHeading("ACCOUNTABILITY","Admin audit log","Review platform moderation and administrative actions. The default view shows the last 24 hours; records are automatically deleted after 30 days.")
   +`<section class="panel"><div class="admin-audit-filters"><label>Time range<select id="audit-days"><option value="1" ${days===1?"selected":""}>Last 24 hours</option><option value="7" ${days===7?"selected":""}>Last 7 days</option><option value="30" ${days===30?"selected":""}>Last 30 days</option></select></label><label>Activity<select id="audit-type"><option value="all" ${kind==="all"?"selected":""}>All activity</option><option value="report" ${kind==="report"?"selected":""}>Reports only</option></select></label></div>${table(["Time","Actor","Action","Target","Details"],body,"No activity found in this period.")}</section>`;
- $("#audit-days").addEventListener("change",()=>{const q=new URLSearchParams(location.search);q.set("auditDays",$("#audit-days").value);q.set("auditType",$("#audit-type").value);history.replaceState(null,"",location.pathname+"#audit?"+q.toString());render("audit");});
- $("#audit-type").addEventListener("change",()=>{const q=new URLSearchParams(location.search);q.set("auditDays",$("#audit-days").value);q.set("auditType",$("#audit-type").value);history.replaceState(null,"",location.pathname+"#audit?"+q.toString());render("audit");});
+ $("#audit-days").addEventListener("change",()=>{auditDays=Number($("#audit-days").value)||1;render("audit");});
+ $("#audit-type").addEventListener("change",()=>{auditType=$("#audit-type").value==="report"?"report":"all";render("audit");});
 }
 const views = {overview,users,reports,audit:auditLog,"ai-lab":aiLab};
 registerAdminExtras({views,api,toast,render:tab=>render(tab),pageHeading,table,metric,number,esc,$});
