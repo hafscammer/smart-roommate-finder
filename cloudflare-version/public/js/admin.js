@@ -36,8 +36,6 @@ function table(headers, rows, empty) {
   return `<div class="table-wrap"><table class="admin-table"><thead><tr>${headers.map(x => `<th>${x}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
 }
 async function overview() {
-  const passwordPanel = `<section class="panel"><div class="panel-heading"><div><h2>Administrator password</h2><p class="subtle">Set or change the password for manual administrator sign-in. Your current Google administrator session is required.</p></div><span class="status-pill">SECURITY</span></div><form id="admin-password-form"><label>New password<input name="password" type="password" minlength="8" autocomplete="new-password" required></label><small class="subtle">At least 8 characters, including a letter and a number.</small><button class="primary-button" type="submit">Save administrator password</button><p id="admin-password-message" class="subtle" role="status"></p></form></section>`;
-
   const d = await api("/admin/overview");
   app.innerHTML = pageHeading("PLATFORM OPERATIONS","Platform overview","A live snapshot of RoomieMatch activity and community health.")
     + `<div class="metric-grid">${metric("Registered accounts",d.users,"All platform accounts")}${metric("Verified accounts",d.verified,"Email-verified members")}${metric("Completed profiles",d.listings,"Profiles ready for matching")}${metric("Pending requests",d.pendingRequests,"Awaiting a response")}${metric("Accepted connections",d.acceptedRequests,"Confirmed roommate connections")}${metric("Messages exchanged",d.messages,"Platform conversations")}${metric("Open reports",d.openReports,"Items requiring moderation review")}</div>
@@ -45,7 +43,7 @@ async function overview() {
       <div class="quick-card"><b>User directory</b><small>Inspect registered accounts and profile completion.</small></div>
       <div class="quick-card"><b>Community reports</b><small>Review reports submitted by members.</small></div>
       <div class="quick-card"><b>AI Lab</b><small>Check model health and evaluation benchmarks.</small></div>
-    </div></section>` + passwordPanel;;
+    </div></section>`;
 }
 async function users() {
   const rows = await api("/admin/users");
@@ -103,15 +101,6 @@ async function render(tab) {
   try { await views[activeTab](); }
   catch (error) { if (seq === renderSequence) app.innerHTML = `<div class="error-state">${esc(error.message || "Unable to load this section.")}</div>`; }
 }
-document.addEventListener("submit",async event=>{
-  if(event.target?.id!=="admin-password-form")return;
-  event.preventDefault();
-  const form=event.target,button=form.querySelector("button"),message=$("#admin-password-message");
-  button.disabled=true;button.textContent="Saving…";message.textContent="";
-  try{await api("/auth/admin-password","POST",{password:form.elements.password.value});form.reset();message.textContent="Password saved. You can now use manual sign-in.";toast("Administrator password updated.");}
-  catch(error){message.textContent=error.message||"Could not save the password.";}
-  finally{button.disabled=false;button.textContent="Save administrator password";}
-});
 async function boot() {
   if (!token()) {
     app.innerHTML = '<div class="error-state">Your administrator session has expired. <a href="/">Sign in again</a> to continue.</div>';
