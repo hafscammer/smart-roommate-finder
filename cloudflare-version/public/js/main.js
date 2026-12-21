@@ -192,13 +192,13 @@ async function tasteLoad() {
     box.innerHTML = `<div class="top">${avatar(e)}<div><b>${esc(e.name)}, ${e.age}</b><br><small class="mu">${esc(e.city || "")} · ${e.role === "host" ? "Offering" : "Looking for"} a ${TYPE[e.type].toLowerCase()} · ${e.beds} bed · ${money(e.min)}-${money(e.max)}</small></div></div>
     <p style="margin:12px 0 4px">${chips(e.tags || [])}</p><div>${chipsHtml(chipsOf(e))}</div><p class="mu">${esc(e.bio || "")}</p>
     <div class="tl-actions"><button class="g" data-act="tl" data-a="0">Not for me</button><button data-act="tl" data-a="1">I could live with them</button></div>
-    <small class="mu">A made-up profile for training. The AI chose it because it is ${r.mode === "random" ? "random" : "the one it is least sure how you would feel about"}.</small>`;
+    <small class="mu">A made-up profile for training. The matcher selected this example because it is ${r.mode === "random" ? "random" : "the one it is least sure how you would feel about"}.</small>`;
     replay(box, "rm-view-enter");
   } catch (err) { box.innerHTML = `<p class="bad">${esc(err.message)}</p>`; }
 }
 function paintLearn(s) {
   const box = $("#tl-learn"); if (!box) return;
-  box.innerHTML = `<h3 style="margin-top:0">What the AI has learned</h3><div class="mt"><i style="width:${Math.min(100, (s.n / 20) * 100)}%"></i></div>
+  box.innerHTML = `<h3 style="margin-top:0">What the matcher has learned about your preferences</h3><div class="mt"><i style="width:${Math.min(100, (s.n / 20) * 100)}%"></i></div>
   <p class="mu"><small>${s.n} answers. ${s.n >= 6 ? "Your taste now reorders Discover." : "Answer " + (6 - s.n) + " more to switch on personal ranking."}</small></p>
   ${s.n ? `<p class="mu"><small>Before seeing each answer, the matcher guessed right ${Math.round(s.accuracy * 100)}% of the time.</small></p>` : ""}
   ${s.explain && s.explain.length ? `<ul class="learn">${s.explain.map(x => `<li><b>${esc(x.label)}</b> <span class="mu">${x.effect}</span></li>`).join("")}</ul>` : '<p class="mu">Answer a few profiles to begin.</p>'}
@@ -403,7 +403,7 @@ document.addEventListener("click", async e => {
     if (a === "edit-msg") { const bubble = b.closest("[data-message-id]"), body = bubble?.querySelector(".msg-body"); if (!bubble || !body) return; const original = body.textContent; bubble.innerHTML = `<form class="msg-edit-form" data-mid="${id}" data-to="${route()[1]}"><textarea name="text" maxlength="1000" required>${esc(original)}</textarea><div><button class="sm">Save</button><button type="button" class="g sm" data-act="cancel-edit">Cancel</button></div></form>`; bubble.querySelector("textarea").focus(); return; }
     if (a === "cancel-edit") { return thread(+route()[1], true); }
     if (a === "delete-msg") { if (!confirm("Delete this message for everyone?")) return; await api(`/messages/${route()[1]}/${id}`, "DELETE"); await convoList(route()[1]); await thread(+route()[1], true); toast("Message deleted"); return; }
-    if (a === "tl") { b.disabled = true; const r = await api("/taste/answer", "POST", { example: tasteEx, answer: b.dataset.a === "1" }); me.taste_n = r.n; paintLearn(r); toast(r.agreed ? "The AI had guessed that." : "That surprised the AI. It learned from it."); return tasteLoad(); }
+    if (a === "tl") { b.disabled = true; const r = await api("/taste/answer", "POST", { example: tasteEx, answer: b.dataset.a === "1" }); me.taste_n = r.n; paintLearn(r); toast(r.agreed ? "The matcher predicted that." : "That surprised the matcher. Your preference was saved."); return tasteLoad(); }
     if (a === "tl-reset") { await api("/taste/reset", "POST"); me.taste_n = 0; toast("Taste Lab reset"); return go(); }
     if (a === "interest-remove") { const next=[...userInterests]; next.splice(Number(id),1); await saveInterests(next); return; }
     if (a === "photo") return $("#pf-file").click();
