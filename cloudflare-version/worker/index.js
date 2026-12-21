@@ -18,7 +18,7 @@ async function retrainPython(env){
   db.prepare("SELECT by_user,target_user,value FROM feedback").all(),
   db.prepare("SELECT from_user,to_user FROM messages").all()
  ]);
- const users=new Map((us.results||[]).map(r=>{const p=JSON.parse(r.data_json||"{}");for(const k of ["email","saved","blocked","passHash","pass_hash"])delete p[k];return [Number(r.id),{...p,id:Number(r.id)}];}));
+ const adminEmails=String(env.ADMIN_EMAILS||"").split(",").map(x=>x.trim().toLowerCase()).filter(Boolean),memberRows=(us.results||[]).filter(r=>!adminEmails.includes(String(r.email||"").toLowerCase()));const users=new Map(memberRows.map(r=>{const p=JSON.parse(r.data_json||"{}");for(const k of ["email","saved","blocked","passHash","pass_hash"])delete p[k];return [Number(r.id),{...p,id:Number(r.id)}];}));
  const interactions=[];
  for(const q of rs.results||[]){const from=Number(q.from_user),to=Number(q.to_user);if(!['accepted','declined'].includes(q.status))continue;const me=users.get(to),other=users.get(from);if(me&&other)interactions.push({me,other,label:q.status==='accepted'?1:0});}
  for(const f of fs.results||[]){const by=Number(f.by_user),target=Number(f.target_user);const me=users.get(by),other=users.get(target);if(me&&other)interactions.push({me,other,label:f.value==='like'?1:0});}
