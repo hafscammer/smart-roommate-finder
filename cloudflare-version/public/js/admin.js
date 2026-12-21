@@ -47,7 +47,7 @@ async function overview() {
 }
 async function users() {
   const rows = await api("/admin/users");
-  const makeRows = list => list.map(u => `<tr data-search="${esc([u.name,u.email,u.city].join(" ").toLowerCase())}"><td><b>${esc(u.name || "—")}</b></td><td>${esc(u.email || "—")}</td><td>${esc(u.city || "—")}</td><td><span class="status-pill">${u.verified ? "Google verified" : "Unverified"}</span></td><td>${u.done ? "Complete" : "Incomplete"}</td><td>${u.publicListing ? "Public listing" : "Hidden"}</td><td>${u.suspended ? "Suspended" : "Active"}</td><td><button type="button" class="admin-action" data-admin-action="${u.suspended ? "restore" : "suspend"}" data-id="${u.id}">${u.suspended ? "Restore" : "Suspend"}</button> <button type="button" class="admin-action danger" data-admin-action="delete" data-id="${u.id}">Delete</button></td></tr>`);
+  const makeRows = list => list.map(u => `<tr data-search="${esc([u.name,u.email,u.city].join(" ").toLowerCase())}"><td><b>${esc(u.name || "—")}</b></td><td>${esc(u.email || "—")}</td><td>${esc(u.city || "—")}</td><td><span class="status-pill">${u.verified ? "Google verified" : "Unverified"}</span></td><td>${u.done ? "Complete" : "Incomplete"}</td><td>${u.publicListing ? "Public listing" : "Hidden"}</td><td>${u.suspended ? "Suspended" : "Active"}</td><td><button type="button" class="admin-action" data-admin-action="${u.suspended ? "restore" : "suspend"}" data-id="${u.id}">${u.suspended ? "Restore" : "Suspend"}</button> <button type="button" class="admin-action" data-admin-action="${u.publicListing ? "hide-listing" : "show-listing"}" data-id="${u.id}">${u.publicListing ? "Hide listing" : "Publish listing"}</button> <button type="button" class="admin-action danger" data-admin-action="delete" data-id="${u.id}">Delete</button></td></tr>`);
   app.innerHTML = pageHeading("ACCOUNT MANAGEMENT","User directory","Search members, inspect public listing status, suspend unsafe accounts or erase member data.")
     + `<section class="panel"><div class="panel-heading"><div><h2>Registered accounts</h2><p class="subtle">Showing up to the latest 200 accounts.</p></div><input id="user-search" class="search-input" type="search" placeholder="Search name, email or city" aria-label="Search users"></div><div id="user-table">${table(["Name","Email","City","Google","Profile","Visibility","Status","Actions"],makeRows(rows),"No registered accounts found.")}</div></section>`;
   $("#user-search").addEventListener("input", e => {
@@ -106,9 +106,10 @@ document.addEventListener("click",async event=>{
   const id=Number(action.dataset.id),kind=action.dataset.adminAction;
   try{
    if(kind==="delete"&&!confirm("Permanently erase this member's profile and associated messages, requests and feedback? Reports will be retained with deleted-user references."))return;
-   const reason=kind==="suspend"?(prompt("Reason for suspending this account:")||"Policy review"):"";
-   const result=kind==="delete"?await api("/admin/users/"+id,"DELETE"):await api("/admin/users/"+id+"/"+kind,"POST",{reason});
-   toast(kind==="delete"?"Member data deleted":kind==="suspend"?"Account suspended":"Account restored");
+   let reason="";
+   if(kind==="suspend"){const entered=prompt("Reason for suspending this account:");if(entered===null)return;reason=entered.trim()||"Policy review";}
+   await (kind==="delete"?api("/admin/users/"+id,"DELETE"):api("/admin/users/"+id+"/"+kind,"POST",{reason}));
+   toast(kind==="delete"?"Member data deleted":kind==="suspend"?"Account suspended":kind==="restore"?"Account restored":kind==="hide-listing"?"Public listing hidden":"Public listing published");
    await render("users");
   }catch(error){toast(error.message||"Admin action failed");}
   return;
