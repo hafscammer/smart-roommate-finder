@@ -2,8 +2,7 @@ const json=(data,status=200,headers={})=>Response.json(data,{status,headers:{"Ca
 const adminSet=env=>new Set(String(env?.ADMIN_EMAILS||"").split(",").map(x=>x.trim().toLowerCase()).filter(Boolean));
 const maskPhone=value=>{const n=String(value||"");return n.length>8?n.slice(0,6)+"•".repeat(Math.max(3,n.length-8))+n.slice(-2):n?"••••":"";};
 const csvCell=value=>{let s=String(value??"");if(/^[=+@\-\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
-const csv=(name,rows,columns)=>new Response([columns.map(x=>csvCell(x[0])).join(","),...rows.map(r=>columns.map(x=>csvCell(x[1](r))).join(","))].join("\r
-"),{headers:{"Content-Type":"text/csv;charset=utf-8","Content-Disposition":'attachment; filename="'+name+'"',"Cache-Control":"no-store"}});
+const csv=(name,rows,columns)=>new Response([columns.map(x=>csvCell(x[0])).join(","),...rows.map(r=>columns.map(x=>csvCell(x[1](r))).join(","))].join("\r\n"),{headers:{"Content-Type":"text/csv;charset=utf-8","Content-Disposition":'attachment; filename="'+name+'"',"Cache-Control":"no-store"}});
 let schemaReady=false;
 async function ensureTables(db){
  if(schemaReady)return;
