@@ -40,11 +40,13 @@ export async function handleAuth(request,env,path){const db=env.roomiematch_db,m
   if(adminEmails(env).includes(email)){
    const u=await db.prepare("SELECT id,email,pass_hash,token_version,data_json FROM users WHERE lower(email)=? LIMIT 1").bind(email).first();
    if(!u?.pass_hash||!await verifyPassword(password,u.pass_hash))return json(generic,401);
+   if(!String(u.pass_hash).startsWith("pbkdf2$600000$")){const upgraded=await hashPassword(password);await db.prepare("UPDATE users SET pass_hash=? WHERE id=?").bind(upgraded,u.id).run();}
    const token=await signToken({uid:u.id,tv:Number(u.token_version||0)},env.JWT_SECRET);
    return sessionJson({user:roleUser(u,env)},token);
   }
   const u=await db.prepare("SELECT id,email,pass_hash,token_version,data_json FROM users WHERE lower(email)=? LIMIT 1").bind(email).first();
   if(!u?.pass_hash||!await verifyPassword(password,u.pass_hash))return json(generic,401);
+  if(!String(u.pass_hash).startsWith("pbkdf2$600000$")){const upgraded=await hashPassword(password);await db.prepare("UPDATE users SET pass_hash=? WHERE id=?").bind(upgraded,u.id).run();}
   const token=await signToken({uid:u.id,tv:Number(u.token_version||0)},env.JWT_SECRET);
   return sessionJson({user:roleUser(u,env)},token);
  }
