@@ -77,7 +77,7 @@ const views = {
   async home() {
     app.innerHTML = `<section class="home-after"><div id="rm-public-content" class="rm-public-content"></div><div class="home-intro"><span class="eyebrow">YOUR ROOMMATE JOURNEY</span><h2>Good living starts<br><em>with the right fit.</em></h2><p>Welcome back, ${esc(me.name.split(" ")[0])}. Here is what is happening in your search.</p></div><div class="mast-stats" id="st"></div><div id="cp"></div><div class="section-heading"><div><span class="eyebrow">CURATED FOR YOU</span><h2>Top matches</h2><p class="mu">People whose routines, priorities and home preferences line up with yours.</p></div><a class="text-link" href="#discover">Explore all matches ${ic("search")}</a></div><div class="grid" id="g">${sk(3)}</div></section>`;
     const [L] = await Promise.all([api("/people?sort=match"), badges()]), top = L.filter(o => !o.match.block);
-    if (!$("#st")) return;\n     $("#rm-public-content").innerHTML = await publicContentHtml();
+    if (!$("#st")) return;\n     $("#rm-public-content").innerHTML = await publicContentHtml();\n     $("#rm-public-content").innerHTML = await publicContentHtml();
     $("#st").innerHTML = [["Strong matches", top.filter(o => o.match.s >= 75).length, "discover"], ["Requests waiting", B.req, "requests"], ["Unread messages", B.msg, "chat"]].map(([l, n, h]) => `<a class="stat" href="#${h}"><b data-count-to="${n}">0</b><small class="mu">${l}</small></a>`).join("");
     const pc = complete(me); $("#cp").innerHTML = pc < 100 ? `<div class="note"><b>Your profile is ${pc}% complete.</b> A full profile gets better matches. <a href="#profile">Finish it now</a><div class="mt"><i style="width:${pc}%"></i></div></div>` : "";
     if ((me.taste_n || 0) < 6) $("#cp").insertAdjacentHTML("beforeend", '<div class="note"><b>Personalize your matching preferences.</b> Two minutes in <a href="#taste">Taste Lab</a> and Discover starts ordering people the way you would.</div>');
@@ -90,7 +90,7 @@ const views = {
       '<form class="tools" id="fl"><div class="row"><input name="city" placeholder="City" aria-label="City"><select name="sort" aria-label="Sort"><option value="new">Newest</option><option value="budget">Lowest price (same currency)</option>' + (me ? '<option value="match">Best match</option>' : '') + '</select></div>' +
       (me ? '<div class="row"><span class="lb">Property</span>' + seg("type", [["", "Any"], ...Object.entries(TYPE)]) + '<span class="lb">Bedrooms</span>' + seg("beds", [["", "Any"], [1, "1"], [2, "2"], [3, "3+"]]) + '</div>' : '') +
       '<div class="row"><span class="lb">Who</span>' + seg("role", [["", "Everyone"], ["host", "Offering"], ["seeker", "Seeking"]]) + (me ? tog("furn", "Furnished") : "") + '</div></form><div class="grid" id="g">' + sk(6) + '</div>';
-    fill($("#fl"), F); return load();
+    const cms = await publicContentHtml(); if (cms) app.insertAdjacentHTML("afterbegin", "<div class=\"rm-public-content\">" + cms + "</div>");\n     fill($("#fl"), F); return load();
   },
 
   async u(id) {
