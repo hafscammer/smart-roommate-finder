@@ -52,3 +52,29 @@ export async function handlePeople(request,env,path,authRow){const db=env.roomie
   return json({error:"Method not allowed"},405);
  }catch(e){return json({error:"Unable to process this request."},500);}
 }
+
+export async function handlePublicPeople(request,env,path){
+ const db=env.roomiematch_db,url=new URL(request.url),q=url.searchParams;
+ const admins=adminEmailSet(env);
+ const result=await db.prepare("SELECT id,email,data_json FROM users ORDER BY id DESC LIMIT 500").all();
+ const candidates=(result.results||[]).filter(row=>!admins.has(String(row.email||"").toLowerCase())).map(row=>({row,profile:publicProfile(row)})).filter(x=>x.profile.done);
+ const detail=path.match(/^\/api\/public\/people\/(\d+)$/);
+ if(detail){
+  const found=candidates.find(x=>Number(x.row.id)===Number(detail[1]));
+  if(!found)return nf();
+  const profile=found.profile;
+  return json({...profile,tags:topTags(profile),match:{s:0,rank:0,block:""},rel:"",saved:false});
+ }
+ let list=candidates.filter(({profile})=>{
+  if(q.get("city")&&!String(profile.city||"").toLowerCase().includes(q.get("city").toLowerCase()))return false;
+  if(q.get("max")&&Number(profile.min||0)>Number(q.get("max")))return false;
+  if(q.get("type")&&profile.type!==q.get("type"))return false;
+  if(q.get("role")&&profile.role!==q.get("role"))return false;
+  if(q.get("beds")&&(Number(q.get("beds"))>=3?Number(profile.beds)<3:Number(profile.beds)!==Number(q.get("beds"))))return false;
+  if(q.get("furn")&&Number(profile.furn)!==1)return false;
+  return true;
+ }).map(({profile})=>({...profile,tags:topTags(profile),match:{s:0,rank:0,block:""},rel:"",saved:false}));
+ const sort=q.get("sort")||"new";
+ list.sort(sort==="budget"?(a,b)=>Number(a.min||0)-Number(b.min||0):(a,b)=>Number(b.id)-Number(a.id));
+ return json(list);
+}
