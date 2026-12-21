@@ -1,12 +1,14 @@
-import { api, token, setToken } from "./api.js";
+import { api, token } from "./api.js";
 import { registerAdminExtras } from "./admin-extra.js";
 const $ = s => document.querySelector(s);
 const app = $("#admin-app");
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const number = value => Number(value || 0).toLocaleString();
-const titles = {overview:"Overview",users:"User directory",reports:"Reports",cms:"Content management",notifications:"Notifications",analytics:"Business reports",exports:"Exports & backups",audit:"Audit log","ai-lab":"AI Lab"};
+const titles = {overview:"Overview",users:"User directory",reports:"Reports",cms:"Content management",analytics:"Business reports",exports:"Exports & backups",audit:"Audit log","ai-lab":"AI Lab"};
 let currentUser = null;
 let activeTab = "";
+let auditDays = 1;
+let auditType = "all";
 let renderSequence = 0;
 
 function toast(message) {
@@ -39,7 +41,7 @@ function table(headers, rows, empty) {
 async function overview() {
   const d = await api("/admin/overview");
   app.innerHTML = pageHeading("PLATFORM OPERATIONS","Platform overview","A live snapshot of RoomieMatch activity and community health.")
-    + `<div class="metric-grid">${metric("Registered accounts",d.users,"All platform accounts")}${metric("Google-verified accounts",d.verified,"Google email verification completed")}${metric("Completed profiles",d.listings,"Profiles ready for matching")}${metric("Pending requests",d.pendingRequests,"Awaiting a response")}${metric("Accepted connections",d.acceptedRequests,"Confirmed roommate connections")}${metric("Messages exchanged",d.messages,"Platform conversations")}${metric("Open reports",d.openReports,"Items requiring moderation review")}${metric("Suspended accounts",d.suspended,"Accounts restricted by administrators")}}</div>
+    + `<div class="metric-grid">${metric("Registered accounts",d.users,"All platform accounts")}${metric("Google-verified accounts",d.verified,"Google email verification completed")}${metric("Completed profiles",d.listings,"Profiles ready for matching")}${metric("Pending requests",d.pendingRequests,"Awaiting a response")}${metric("Accepted connections",d.acceptedRequests,"Confirmed roommate connections")}${metric("Open reports",d.openReports,"Items requiring moderation review")}${metric("Suspended accounts",d.suspended,"Accounts restricted by administrators")}}</div>
     <section class="panel"><div class="panel-heading"><div><h2>Administration workspace</h2><p class="subtle">Platform-level tools. No member-facing roommate features are included here.</p></div><span class="status-pill">ADMIN ONLY</span></div><div class="quick-grid">
       <div class="quick-card"><b>User directory</b><small>Inspect registered accounts and profile completion.</small></div>
       <div class="quick-card"><b>Community reports</b><small>Review reports submitted by members.</small></div>
@@ -95,10 +97,14 @@ async function aiLab() {
     <section class="panel"><div class="panel-heading"><div><h2>Approved public training data</h2><p class="subtle">Only verified CC0/public-domain sources should be ingested.</p></div><span class="status-pill">${sources.length ? "SOURCES RECORDED" : "NO SOURCES"}</span></div>${sourceRows || '<p class="subtle">No approved external datasets are recorded in this model build.</p>'}<div class="ai-tiles"><div class="ai-tile"><b>${number(publicData.occupation_titles)}</b><small>Occupation title records</small></div><div class="ai-tile"><b>${number(publicData.moderation_examples)}</b><small>Moderation text examples</small></div></div></section>`;
 }
 async function auditLog(){
- const rows=await api("/admin/audit");
- const body=rows.map(r=>`<tr><td>${r.created_at?esc(new Date(r.created_at).toLocaleString()):"—"}</td><td>${esc(r.actor_email)}</td><td>${esc(r.action)}</td><td>${esc(r.target_type)} #${esc(r.target_id??"—")}</td><td>${esc(r.detail||"—")}</td></tr>`);
- app.innerHTML=pageHeading("ACCOUNTABILITY","Admin audit log","Recent administrative actions. Entries are retained for up to 180 days.")
-  +`<section class="panel">${table(["Time","Administrator","Action","Target","Details"],body,"No admin actions recorded yet.")}</section>`;
+ const days=auditDays;
+ const kind=auditType;
+ const rows=await api("/admin/audit?days="+days+"&type="+kind);
+ const body=rows.map(r=>`<tr><td>${r.created_at?esc(new Date(r.created_at).toLocaleString()):"—"}</td><td>${esc(r.actor_email)}</td><td><span class="status-pill">${esc(r.action)}</span></td><td>${esc(r.target_type)} #${esc(r.target_id??"—")}</td><td>${esc(r.detail||"—")}</td></tr>`);
+ app.innerHTML=pageHeading("ACCOUNTABILITY","Admin audit log","Review platform moderation and administrative actions. The default view shows the last 24 hours; records are automatically deleted after 30 days.")
+  +`<section class="panel"><div class="admin-audit-filters"><label>Time range<select id="audit-days"><option value="1" ${days===1?"selected":""}>Last 24 hours</option><option value="7" ${days===7?"selected":""}>Last 7 days</option><option value="30" ${days===30?"selected":""}>Last 30 days</option></select></label><label>Activity<select id="audit-type"><option value="all" ${kind==="all"?"selected":""}>All activity</option><option value="report" ${kind==="report"?"selected":""}>Reports only</option></select></label></div>${table(["Time","Actor","Action","Target","Details"],body,"No activity found in this period.")}</section>`;
+ $("#audit-days").addEventListener("change",()=>{auditDays=Number($("#audit-days").value)||1;render("audit");});
+ $("#audit-type").addEventListener("change",()=>{auditType=$("#audit-type").value==="report"?"report":"all";render("audit");});
 }
 const views = {overview,users,reports,audit:auditLog,"ai-lab":aiLab};
 registerAdminExtras({views,api,toast,render:tab=>render(tab),pageHeading,table,metric,number,esc,$});
@@ -130,26 +136,35 @@ async function render(tab) {
   try { await views[activeTab](); }
   catch (error) { if (seq === renderSequence) app.innerHTML = `<div class="error-state">${esc(error.message || "Unable to load this section.")}</div>`; }
 }
+async function endSessionAndShowLogin(){
+  const links=app.querySelectorAll("[data-admin-signin]"),signout=$("#logout");
+  links.forEach(x=>{x.setAttribute("aria-disabled","true");x.textContent="Ending session…";});
+  if(signout)signout.disabled=true;
+  try{
+    const response=await fetch("/api/auth/logout",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:"{}"});
+    if(!response.ok)throw new Error("The current session could not be ended. Please retry.");
+    try{localStorage.removeItem("rm_token");}catch{}
+    location.replace("/#auth");
+  }catch(error){
+    links.forEach(x=>{x.removeAttribute("aria-disabled");x.textContent="Try signing in again";});
+    if(signout)signout.disabled=false;
+    const note=$("#admin-session-error");if(note)note.textContent=error.message||"Could not end the current session. Check your connection and retry.";
+    if(!note)toast(error.message||"Could not end the current session. Check your connection and retry.");
+  }
+}
+async function showSignInGate(message){
+ app.innerHTML=`<div class="error-state"><p>${message}</p><p id="admin-session-error" role="alert"></p><a href="/#auth" data-admin-signin class="admin-action">Sign in again</a></div>`;
+ app.querySelector("[data-admin-signin]").addEventListener("click",event=>{event.preventDefault();endSessionAndShowLogin();});
+}
 async function boot() {
-  if (!token()) {
-    app.innerHTML = '<div class="error-state">Your administrator session has expired. <a href="/">Sign in again</a> to continue.</div>';
-    return;
-  }
+  if (!token()) { await showSignInGate("Your administrator session has expired."); return; }
   try { currentUser = await api("/auth/me"); }
-  catch {
-    app.innerHTML = '<div class="error-state">Your session could not be verified. <a href="/">Return to sign in</a>.</div>';
-    return;
-  }
-  if (!currentUser.isAdmin) {
-    app.innerHTML = '<div class="error-state">This account does not have administrator access. Sign in with an administrator account.</div>';
-    return;
-  }
+  catch { await showSignInGate("Your session could not be verified."); return; }
+  if (!currentUser.isAdmin) { await showSignInGate("This account does not have administrator access. End this session to sign in with another account."); return; }
   $("#identity-email").textContent = currentUser.email || "Administrator";
   $("#identity-avatar").textContent = (currentUser.name || currentUser.email || "A").trim().charAt(0).toUpperCase();
   $("#logout").addEventListener("click", async () => {
-    try { await api("/auth/logout", "POST"); } catch {}
-    setToken(null);
-    location.href = "/";
+    await endSessionAndShowLogin();
   });
   document.querySelectorAll(".admin-nav [data-tab]").forEach(link => link.addEventListener("click", event => {
     event.preventDefault();
