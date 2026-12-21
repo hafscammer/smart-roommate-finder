@@ -43,7 +43,7 @@ function nav() {
   side.innerHTML = `<div class="topbar-inner"><a class="logo" href="#home">RoomieMatch</a><nav class="topnav" aria-label="Main navigation">${L.map(([h, l, i, n]) => `<a class="nl ${p === h || (h === "discover" && p === "u") ? "on" : ""}" href="${h === "admin" ? "/admin.html" : "#" + h}" title="${esc(l)}" aria-label="${esc(l)}">${ic(i)}<span>${l}</span>${n ? `<em class="bd">${n}</em>` : ""}</a>`).join("")}</nav><div class="topbar-actions"><a class="top-upload" href="#profile">Edit profile</a><a class="top-user" href="#profile" title="My profile">${avatar(me, "sm")}<span>${esc(me.name.split(" ")[0])}</span></a></div></div>`;
   paintSidebarToggle();
 }
-async function badges() {
+async function publicContentHtml(){try{const items=await api("/public/content");return (items||[]).map(x=>"<article class=\"rm-cms-card "+esc(x.kind)+"\">"+(x.image_url?"<img src=\""+esc(x.image_url)+"\" alt=\"\" loading=\"lazy\">":"")+"<div><small>"+esc(x.kind)+"</small><b>"+esc(x.title)+"</b><p>"+esc(x.body)+"</p>"+(x.cta_url&&x.cta_label?"<a href=\""+esc(x.cta_url)+"\" target=\"_blank\" rel=\"noopener noreferrer\">"+esc(x.cta_label)+"</a>":"")+"</div></article>").join("");}catch{return "";}}\nasync function badges() {
   try { const [r, m, s, n] = await Promise.all([api("/requests"), api("/messages/unread"), api("/ai/status"), api("/notifications")]); AIS = s; B.req = r.incoming.filter(q => q.status === "pending").length; B.msg = m.n; nav(); for (const item of (n.items||[]).filter(x=>!x.read_at).reverse()) { toast(`${item.title}: ${item.body}`); await api(`/notifications/${item.id}/read`, "POST", {}); } } catch (e) {}
 }
 
@@ -75,16 +75,16 @@ const views = {
   },
 
   async home() {
-    app.innerHTML = `<section class="home-after"><div class="home-intro"><span class="eyebrow">YOUR ROOMMATE JOURNEY</span><h2>Good living starts<br><em>with the right fit.</em></h2><p>Welcome back, ${esc(me.name.split(" ")[0])}. Here is what is happening in your search.</p></div><div class="mast-stats" id="st"></div><div id="cp"></div><div class="section-heading"><div><span class="eyebrow">CURATED FOR YOU</span><h2>Top matches</h2><p class="mu">People whose routines, priorities and home preferences line up with yours.</p></div><a class="text-link" href="#discover">Explore all matches ${ic("search")}</a></div><div class="grid" id="g">${sk(3)}</div></section>`;
+    app.innerHTML = `<section class="home-after"><div id="rm-public-content" class="rm-public-content"></div><div class="home-intro"><span class="eyebrow">YOUR ROOMMATE JOURNEY</span><h2>Good living starts<br><em>with the right fit.</em></h2><p>Welcome back, ${esc(me.name.split(" ")[0])}. Here is what is happening in your search.</p></div><div class="mast-stats" id="st"></div><div id="cp"></div><div class="section-heading"><div><span class="eyebrow">CURATED FOR YOU</span><h2>Top matches</h2><p class="mu">People whose routines, priorities and home preferences line up with yours.</p></div><a class="text-link" href="#discover">Explore all matches ${ic("search")}</a></div><div class="grid" id="g">${sk(3)}</div></section>`;
     const [L] = await Promise.all([api("/people?sort=match"), badges()]), top = L.filter(o => !o.match.block);
-    if (!$("#st")) return;
+    if (!$("#st")) return;\n     $("#rm-public-content").innerHTML = await publicContentHtml();
     $("#st").innerHTML = [["Strong matches", top.filter(o => o.match.s >= 75).length, "discover"], ["Requests waiting", B.req, "requests"], ["Unread messages", B.msg, "chat"]].map(([l, n, h]) => `<a class="stat" href="#${h}"><b data-count-to="${n}">0</b><small class="mu">${l}</small></a>`).join("");
     const pc = complete(me); $("#cp").innerHTML = pc < 100 ? `<div class="note"><b>Your profile is ${pc}% complete.</b> A full profile gets better matches. <a href="#profile">Finish it now</a><div class="mt"><i style="width:${pc}%"></i></div></div>` : "";
     if ((me.taste_n || 0) < 6) $("#cp").insertAdjacentHTML("beforeend", '<div class="note"><b>Personalize your matching preferences.</b> Two minutes in <a href="#taste">Taste Lab</a> and Discover starts ordering people the way you would.</div>');
     $("#g").innerHTML = top.slice(0, 3).map(card).join("") || '<div class="empty"><b>No matches yet</b></div>';
   },
 
-  discover() {
+  async discover() {
     app.innerHTML = '<section class="page-cover discover-cover"><div class="cover-orb"></div><span class="eyebrow">THE ROOMIEMATCH COMMUNITY</span><h1>Meet your next<br>great housemate.</h1><p>Thoughtful roommate listings with clear prices and locations.</p><div class="cover-actions"><span class="cover-note">' + ic("sparkles") + (me ? "Your private matching workspace" : "Browse public roommate listings") + '</span></div></section>' +
       '<div class="section-heading discover-heading"><div><span class="eyebrow">EXPLORE PEOPLE</span><h2>Discover roommates</h2><p class="mu">' + (me ? "Full profiles and matching are available after sign-in." : "Browse limited listing cards. Sign in only when you want to view full details.") + '</p></div>' + (me ? '<a class="text-link" href="#taste">Tune your taste</a>' : '<a class="text-link" href="#auth">Sign in</a>') + '</div>' +
       '<form class="tools" id="fl"><div class="row"><input name="city" placeholder="City" aria-label="City"><select name="sort" aria-label="Sort"><option value="new">Newest</option><option value="budget">Lowest price (same currency)</option>' + (me ? '<option value="match">Best match</option>' : '') + '</select></div>' +
