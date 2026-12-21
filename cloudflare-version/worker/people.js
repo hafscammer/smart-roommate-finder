@@ -63,7 +63,7 @@ export async function handlePublicPeople(request,env,path){
   const found=candidates.find(x=>Number(x.row.id)===Number(detail[1]));
   if(!found)return nf();
   const profile=found.profile;
-  return json({...profile,tags:topTags(profile),match:{s:0,rank:0,block:""},rel:"",saved:false});
+  return json({...profile,publicView:true,tags:topTags(profile),match:{s:0,rank:0,block:""},rel:"",saved:false});
  }
  let list=candidates.filter(({profile})=>{
   if(q.get("city")&&!String(profile.city||"").toLowerCase().includes(q.get("city").toLowerCase()))return false;
@@ -73,7 +73,7 @@ export async function handlePublicPeople(request,env,path){
   if(q.get("beds")&&(Number(q.get("beds"))>=3?Number(profile.beds)<3:Number(profile.beds)!==Number(q.get("beds"))))return false;
   if(q.get("furn")&&Number(profile.furn)!==1)return false;
   return true;
- }).map(({profile})=>({...profile,tags:topTags(profile),match:{s:0,rank:0,block:""},rel:"",saved:false}));
+ }).map(({profile})=>({...profile,publicView:true,tags:topTags(profile),match:{s:0,rank:0,block:""},rel:"",saved:false}));
  const sort=q.get("sort")||"new";
  list.sort(sort==="budget"?(a,b)=>Number(a.min||0)-Number(b.min||0):(a,b)=>Number(b.id)-Number(a.id));
  return json(list);
