@@ -79,57 +79,15 @@ async function completePasswordReset(db,env,body){
 }
 export async function handleAuth(request,env,path){const db=env.roomiematch_db,method=request.method;let body={};if(method==="POST"){try{body=await request.json();}catch{return json({error:"Invalid request body."},400);}}
  if(path==="/api/auth/config"&&method==="GET")return json({googleClientId:env.GOOGLE_CLIENT_ID||"",turnstileSiteKey:env.TURNSTILE_SITE_KEY||""});
- if(path==="/api/auth/password-signup"&&method==="POST"){
-  const email=String(body.email||"").trim().toLowerCase(),password=String(body.password||"");
-  if(!email||email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return json({error:"Enter a valid email address."},400);
-  if(!pwOk(password))return json({error:"Use a passphrase of at least 15 characters (maximum 128)."},400);
-  const challenge=await verifyTurnstile(env,request,body.turnstileToken);if(!challenge.ok)return json({error:challenge.error},challenge.status);
-  const emailBucket=await sha256(email);
-  if(!await rateLimit(db,request,"password-signup:"+emailBucket,5,3600000)||!await rateLimit(db,request,"password-signup-account:"+emailBucket,5,3600000,true))return json({error:"Too many account creation attempts. Please wait and try again."},429);
-  if(adminEmails(env).includes(email))return json({error:"This email cannot be registered through public sign-up."},403);
-  const existing=await db.prepare("SELECT id FROM users WHERE lower(email)=? LIMIT 1").bind(email).first();
-  if(existing)return json({error:"An account with this email already exists. Please sign in instead."},409);
-  const passHash=await hashPassword(password),profile=initialProfile("New member","","","");
-  const id=Number((await db.prepare("SELECT COALESCE(MAX(id),0)+1 AS id FROM users").first()).id);
-  try{await db.prepare("INSERT INTO users(id,email,pass_hash,fails,lock_until,token_version,data_json) VALUES(?,?,?,0,0,0,?)").bind(id,email,passHash,JSON.stringify(profile)).run();}
-  catch(error){const duplicate=await db.prepare("SELECT id FROM users WHERE lower(email)=? LIMIT 1").bind(email).first();if(duplicate)return json({error:"An account with this email already exists. Please sign in instead."},409);throw error;}
-  const user=await db.prepare("SELECT id,email,token_version,data_json FROM users WHERE id=?").bind(id).first();
-  const token=await signToken({uid:id,tv:Number(user.token_version||0)},env.JWT_SECRET);
-  return sessionJson({user:roleUser(user,env)},token);
- }
- if(path==="/api/auth/password-login"&&method==="POST"){
-  const email=String(body.email||"").trim().toLowerCase(),password=String(body.password||"");
-  const generic={error:"Email or password is incorrect."};
-  if(!email||email.length>254||!password||password.length>128)return json(generic,401);
-  const challenge=await verifyTurnstile(env,request,body.turnstileToken);if(!challenge.ok)return json({error:challenge.error},challenge.status);
-  const emailBucket=await sha256(email);
-  if(!await rateLimit(db,request,"password-login:"+emailBucket,8,900000))return json(generic,429);
-  if(!await rateLimit(db,request,"account:"+emailBucket,20,900000,true))return json(generic,429);
-  // The administrator allowlist is checked before querying D1 or verifying a password.
-  if(adminEmails(env).includes(email)){
-   const u=await db.prepare("SELECT id,email,pass_hash,token_version,data_json FROM users WHERE lower(email)=? LIMIT 1").bind(email).first();
-   if(!u?.pass_hash||!await verifyPassword(password,u.pass_hash))return json(generic,401);
-   if(!String(u.pass_hash).startsWith("pbkdf2$600000$")){const upgraded=await hashPassword(password);await db.prepare("UPDATE users SET pass_hash=? WHERE id=?").bind(upgraded,u.id).run();}
-   const token=await signToken({uid:u.id,tv:Number(u.token_version||0)},env.JWT_SECRET);
-   return sessionJson({user:roleUser(u,env)},token);
-  }
-  const u=await db.prepare("SELECT id,email,pass_hash,token_version,data_json FROM users WHERE lower(email)=? LIMIT 1").bind(email).first();
-  if(!u?.pass_hash||!await verifyPassword(password,u.pass_hash))return json(generic,401);
-  if(!String(u.pass_hash).startsWith("pbkdf2$600000$")){const upgraded=await hashPassword(password);await db.prepare("UPDATE users SET pass_hash=? WHERE id=?").bind(upgraded,u.id).run();}
-  const token=await signToken({uid:u.id,tv:Number(u.token_version||0)},env.JWT_SECRET);
-  return sessionJson({user:roleUser(u,env)},token);
- }
- if(path==="/api/auth/password-reset/request"&&method==="POST")return await requestPasswordReset(db,request,env,body);
- if(path==="/api/auth/password-reset/verify"&&method==="POST")return await verifyPasswordResetCode(db,request,env,body);
- if(path==="/api/auth/password-reset/complete"&&method==="POST")return await completePasswordReset(db,env,body);
+ if(["/api/auth/password-signup","/api/auth/password-login","/api/auth/password-reset/request","/api/auth/password-reset/verify","/api/auth/password-reset/complete","/api/auth/login","/api/auth/signup","/api/auth/forgot","/api/auth/reset","/api/auth/verify","/api/auth/resend","/api/auth/admin-login","/api/auth/admin-password"].includes(path)&&method==="POST")return json({error:"Google sign-in is required. Email and password authentication is disabled."},410);
  if(path==="/api/auth/google"&&method==="POST"){
   if(!await rateLimit(db,request,"google-auth",20,900000))return json({error:"Too many sign-in attempts. Please wait and try again."},429);
   const challenge=await verifyTurnstile(env,request,body.turnstileToken);if(!challenge.ok)return json({error:challenge.error},challenge.status);
   const identity=await verifyGoogleCredential(env,body.credential);if(identity.error)return json({error:identity.error},identity.status);
   let u=await db.prepare("SELECT * FROM users WHERE lower(email)=?").bind(identity.email).first();
   let profile=u?JSON.parse(u.data_json||"{}"):null;
-  const phone=String(body.phone||"").trim(),gender=String(body.gender||"");
-  if(!profile||!validPhone(profile.phone)){
+  const phone=String(body.phone||"").trim(),gender=String(body.gender||""),isAdminEmail=adminEmails(env).includes(identity.email);
+  if(!isAdminEmail&&(!profile||!validPhone(profile.phone))){
    if(!phone||!validPhone(phone))return json({profileRequired:true,name:profile?.name||identity.name,email:identity.email,error:"Add a valid international phone number to continue."});
    if(!["male","female"].includes(gender))return json({profileRequired:true,name:profile?.name||identity.name,email:identity.email,error:"Choose your gender to continue."});
    const duplicate=await db.prepare("SELECT id FROM users WHERE json_extract(data_json,'$.phone')=? AND id<>? LIMIT 1").bind(phone,u?.id||0).first();
