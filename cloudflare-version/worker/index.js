@@ -20,11 +20,11 @@ async function retrainPython(env){
  ]);
  const users=new Map((us.results||[]).map(r=>{const p=JSON.parse(r.data_json||"{}");for(const k of ["email","saved","blocked","passHash","pass_hash"])delete p[k];return [Number(r.id),{...p,id:Number(r.id)}];}));
  const interactions=[];
- for(const q of rs.results||[]){const from=Number(q.from_user),to=Number(q.to_user),raw=JSON.parse(q.data_json||"{}");if(from<100||to<100||raw.resolveAt||!['accepted','declined'].includes(q.status))continue;const me=users.get(to),other=users.get(from);if(me&&other)interactions.push({me,other,label:q.status==='accepted'?1:0});}
+ for(const q of rs.results||[]){const from=Number(q.from_user),to=Number(q.to_user);if(!['accepted','declined'].includes(q.status))continue;const me=users.get(to),other=users.get(from);if(me&&other)interactions.push({me,other,label:q.status==='accepted'?1:0});}
  for(const f of fs.results||[]){const by=Number(f.by_user),target=Number(f.target_user);const me=users.get(by),other=users.get(target);if(me&&other)interactions.push({me,other,label:f.value==='like'?1:0});}
  const events=[];
  for(const [id,u] of users){for(const item of (JSON.parse((us.results||[]).find(x=>Number(x.id)===id).data_json||"{}").saved||[]))events.push({user:id,item:Number(item),w:1});}
- for(const q of rs.results||[]){const from=Number(q.from_user),to=Number(q.to_user),raw=JSON.parse(q.data_json||"{}");events.push({user:from,item:to,w:2});if(q.status==='accepted')events.push({user:to,item:from,w:3});}
+ for(const q of rs.results||[]){const from=Number(q.from_user),to=Number(q.to_user);events.push({user:from,item:to,w:2});if(q.status==='accepted')events.push({user:to,item:from,w:3});}
  for(const m of ms.results||[]){const from=Number(m.from_user),to=Number(m.to_user);events.push({user:from,item:to,w:1});}
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
  try{const r=await fetch(base+"/retrain",{method:"POST",headers:{"Content-Type":"application/json","X-Service-Token":serviceToken,"X-Admin-Token":adminToken},body:JSON.stringify({interactions,events}),signal:controller.signal});const d=await r.json().catch(()=>({}));if(!r.ok)return json({error:d.error||`Python retraining request failed (${r.status}).`},r.status);return json({rows:interactions.length,events:events.length,...d},202);}catch(e){return json({error:"Could not reach the Python AI service. Check its URL and availability."},502);}finally{clearTimeout(timer);}
