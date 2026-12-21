@@ -426,7 +426,7 @@ document.addEventListener("submit", async e => {
     if (f.id === "google-profile") { const d=Object.fromEntries(new FormData(f)); await googleSignIn(pendingGoogleCredential,d); return; }
     if (f.id === "rm-interest-form") { const v=f.elements.interest.value.trim(); if(!v)return; if(userInterests.length>=12)return toast("You can add up to 12 interests.",true); if(userInterests.some(x=>x.toLowerCase()===v.toLowerCase()))return toast("That interest is already on your list.",true); await saveInterests([...userInterests,v]); f.reset(); return toast("Interest saved."); }
     if (f.id === "rf") { await api("/auth/reset", "POST", { token: f.dataset.token, password: f.elements.password.value }); toast("Password updated. Please log in."); setToken(null); disconnect(); me = null; mode = "login"; location.hash = ""; return go(); }
-    if (f.id === "pf") { if (step < STEPS - 1) { step++; return show(); } const body = read(f); if (photoNew !== undefined) body.photo = photoNew || ""; me = await api("/people/me", "PUT", body); photoNew = undefined; toast("Profile saved"); return to("profile"); }
+    if (f.id === "pf") { if (step < STEPS - 1) { step++; return show(); } const body = read(f); if (photoNew !== undefined) body.photo = photoNew || ""; me = { ...me, ...await api("/people/me", "PUT", body) }; photoNew = undefined; toast("Profile saved"); if (me.isAdmin) { location.replace("/admin.html"); return; } return to("profile"); }
     if (f.id === "mf") { const i = f.elements.text, t = f.dataset.to; const r = await api("/messages/" + t, "POST", { text: i.value }); i.value = ""; if (r.warning) toast(r.warning); await convoList(t); await thread(+t, true); }
     if (f.classList.contains("msg-edit-form")) { const t = f.dataset.to, mid = f.dataset.mid; const r = await api(`/messages/${t}/${mid}`, "PUT", { text: f.elements.text.value }); if (r.warning) toast(r.warning); await convoList(t); await thread(+t, true); toast("Message updated"); }
   } catch (x) { if (err) { err.style.color = ""; err.textContent = x.message; } if (f.matches?.(".auth, .wiz")) replay(f, "rm-shake"); toast(x.message, true); }
@@ -476,8 +476,8 @@ setTimeout(finishPreloader, 3500);
   if (token()) {
     try {
       me = await api("/auth/me");
+      if (me?.isAdmin && me.phone) { location.replace("/admin.html"); return; }
       if (!me.phone) location.hash = "#profile";
-      if (me?.isAdmin) { location.replace("/admin.html"); return; }
       await badges();
     } catch (e) { me = null; }
   }
