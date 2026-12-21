@@ -238,7 +238,7 @@ async function suggestFor(text) { // smart replies: the ML intent model reads th
 }
 
 function show() {
-  const S = [...document.querySelectorAll("[data-s]")]; S.forEach((s, i) => (s.hidden = i !== step)); if (S[step]) replay(S[step], "rm-step-in");
+  const S = [...document.querySelectorAll("[data-s]")]; S.forEach((s, i) => (s.hidden = i !== step)); const consent=$("#pf")?.elements.termsAccepted;if(consent)consent.required=step===STEPS-1;if (S[step]) replay(S[step], "rm-step-in");
   $("#pg").style.width = ((step + 1) / STEPS) * 100 + "%"; $("#stp").textContent = `Step ${step + 1} of ${STEPS}: ${S[step].querySelector("h3").textContent}`;
   $("#sv").hidden = step < STEPS - 1; $("[data-act=next]").hidden = step >= STEPS - 1; $("[data-act=back]").style.visibility = step ? "visible" : "hidden";
   if (step === 1) { loadPlaces(); paintCurrencyLabels(); priceNow(); }
