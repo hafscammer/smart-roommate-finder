@@ -22,7 +22,7 @@ This is a separate Cloudflare Workers + D1 conversion. It does not modify the or
 
 ## Existing D1 database
 
-`wrangler.jsonc` points to the existing `roomiematch-db` database ID. The repository no longer seeds demo accounts. Migration `0004_remove_demo_accounts.sql` removes legacy `@demo.test` users and their associated requests, messages, reports, feedback, and saved/blocked references. Back up the database before applying it; it is intentionally destructive to those test records but leaves other user accounts intact. Do not apply it to a database unless you intend to remove those legacy demo records. `migrations/0001_schema.sql` is a reference schema for a fresh database only. The Worker creates the small `auth_limits` table on first authentication use if it is missing.
+`wrangler.jsonc` points to the existing `roomiematch-db` database ID. The repository no longer seeds demo accounts. Migration `0004_remove_demo_accounts.sql` removes legacy `@demo.test` users and their associated requests, messages, reports, feedback, and saved/blocked references. Back up the database before applying it; it is intentionally destructive to those test records but leaves other user accounts intact. Do not apply it to a database unless you intend to remove those legacy demo records. Historical migrations `0002` and `0003` are retained unchanged for migration-history compatibility; they only update password hashes on legacy demo rows and do not create accounts. Migration `0004` removes those rows. `migrations/0001_schema.sql` is a reference schema for a fresh database only. The Worker creates the small `auth_limits` table on first authentication use if it is missing.
 
 ## Setup
 
