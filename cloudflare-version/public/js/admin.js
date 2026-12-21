@@ -1,4 +1,4 @@
-import { api, token, setToken } from "./api.js";
+import { api, token } from "./api.js";
 import { registerAdminExtras } from "./admin-extra.js";
 const $ = s => document.querySelector(s);
 const app = $("#admin-app");
