@@ -63,15 +63,6 @@ export async function handleAuth(request,env,path){const db=env.roomiematch_db,m
   await db.prepare("UPDATE users SET pass_hash=?,fails=0,lock_until=0,token_version=COALESCE(token_version,0)+1,data_json=? WHERE id=?").bind(passHash,JSON.stringify(profile),u.id).run();
   return json({success:true});
  }
- if(path==="/api/auth/admin-password"&&method==="POST"){
-  const session=await authenticate(request,env),email=String(session?.email||"").trim().toLowerCase();
-  if(!session||!adminEmails(env).includes(email))return json({error:"Administrator access required."},403);
-  const password=String(body.password||"");
-  if(!pwOk(password))return json({error:"Use at least 8 characters with at least one letter and one number."},400);
-  const passHash=await hashPassword(password);
-  await db.prepare("UPDATE users SET pass_hash=?,fails=0,lock_until=0 WHERE id=?").bind(passHash,session.id).run();
-  return json({success:true});
- }
  if(path==="/api/auth/google"&&method==="POST"){
   if(!await rateLimit(db,request,"google-auth",20,900000))return json({error:"Too many sign-in attempts. Please wait and try again."},429);
   const challenge=await verifyTurnstile(env,request,body.turnstileToken);if(!challenge.ok)return json({error:challenge.error},challenge.status);
@@ -100,7 +91,7 @@ export async function handleAuth(request,env,path){const db=env.roomiematch_db,m
   return json({token,user:roleUser(u,env)});
  }
  if(path==="/api/auth/me"&&method==="GET"){const u=await authenticate(request,env);return u?json(roleUser(u,env)):json({error:"Please log in again."},401);}
- if(["/api/auth/login","/api/auth/signup","/api/auth/forgot","/api/auth/reset","/api/auth/verify","/api/auth/resend"].includes(path)&&method==="POST")return json({error:"Email/password authentication has been replaced by Google sign-in."},410);
+ if(["/api/auth/login","/api/auth/signup","/api/auth/forgot","/api/auth/reset","/api/auth/verify","/api/auth/resend","/api/auth/admin-login","/api/auth/admin-password"].includes(path)&&method==="POST")return json({error:"Email/password authentication has been replaced by Google sign-in."},410);
 
  return json({error:"Not found"},404);
 }
