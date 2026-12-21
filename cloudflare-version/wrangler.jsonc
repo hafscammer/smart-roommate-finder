@@ -49,13 +49,13 @@
     "redact_query_string": true,
     "logs": {
       "enabled": true,
-      "head_sampling_rate": 1,
+      "head_sampling_rate": 0.2,
       "invocation_logs": true,
       "persist": true
     },
     "traces": {
       "enabled": true,
-      "head_sampling_rate": 1,
+      "head_sampling_rate": 0.2,
       "persist": true
     },
     "issues": {
