@@ -22,8 +22,48 @@ Module._load = function (n, ...a) {
   if (n === "@aws-sdk/client-s3") return { S3Client: class { async send(c) { s3calls.push(c); } }, PutObjectCommand: class { constructor(a) { this.t = "put"; this.a = a; } }, DeleteObjectCommand: class { constructor(a) { this.t = "del"; this.a = a; } } };
   return orig.call(this, n, ...a);
 };
+// Exercise the one-time cleanup against a temporary legacy database before mounting routes.
+fs.writeFileSync(process.env.DB_FILE, JSON.stringify({
+  users: [
+    { id: 1, email: "legacy@demo.test", name: "Legacy demo account" },
+    { id: 2, email: "kept@example.test", name: "Kept user", saved: [1, 3], blocked: [1] },
+    { id: 3, email: "other@example.test", name: "Other user", saved: [], blocked: [] }
+  ],
+  requests: [{ id: 4, from: 1, to: 2 }, { id: 5, from: 2, to: 3 }],
+  messages: [{ id: 6, from: 1, to: 2 }, { id: 7, from: 2, to: 3 }],
+  reports: [{ id: 8, by: 2, target: 1 }, { id: 9, by: 2, target: 3 }],
+  nextId: 10
+}));
+const store = require(root + "db");
+const kept = store.db.users.find(u => u.id === 2);
+if (store.db.users.length !== 2 || store.db.users.some(u => /@demo\.test$/i.test(u.email)) ||
+    JSON.stringify(kept.saved) !== "[3]" || kept.blocked.length ||
+    store.db.requests.length !== 1 || store.db.requests[0].id !== 5 ||
+    store.db.messages.length !== 1 || store.db.messages[0].id !== 7 ||
+    store.db.reports.length !== 1 || store.db.reports[0].id !== 9) {
+  throw new Error("Legacy demo-account cleanup did not preserve only real-user records.");
+}
+store.db.users = []; store.db.requests = []; store.db.messages = []; store.db.reports = []; store.db.nextId = 1; store.save();
+
 const mount = n => require(root + "routes/" + n), R = { auth: mount("auth"), people: mount("people"), requests: mount("requests"), messages: mount("messages"), admin: mount("admin"), taste: mount("taste") };
-const store = require(root + "db"), ai = require(root + "services/ai"), rt = require(root + "services/realtime"), cfg = require(root + "config"), photos = require(root + "services/photos");
+const ai = require(root + "services/ai"), rt = require(root + "services/realtime"), cfg = require(root + "config"), photos = require(root + "services/photos");
+
+// Isolated synthetic profiles for route tests; these are test fixtures, never application seed data.
+const fixture = (id, name, gender, city, area, type = "room", beds = 1, furn = 0) => ({
+  id, name, email: `fixture-${id}@example.test`, gender, age: 22, city, country: "PK",
+  min: 30000, max: 80000, sleep: 3, clean: 3, guests: 3, noise: 3, smoke: 0, pets: 0,
+  nosmoke: 0, nopets: 0, role: "seeker", type, beds, furn, bio: "Synthetic profile used only by automated tests.",
+  w: { sleep: 3, clean: 3, guests: 2, noise: 2 }, profession: "Student", area, anchor: "fsd-uaf",
+  done: 1, verified: 1, saved: [], blocked: [], photo: ""
+});
+store.db.nextId = 6;
+store.db.users.push(
+  fixture(1, "Test Roommate One", "woman", "Faisalabad", "fsd-madina-town"),
+  fixture(2, "Test Roommate Two", "man", "Faisalabad", "fsd-d-ground"),
+  fixture(3, "Test Profile Three", "woman", "Faisalabad", "fsd-peoples-colony"),
+  fixture(4, "Test Roommate Four", "woman", "Lahore", "lhr-gulberg", "flat", 2, 1),
+  fixture(5, "Test Roommate Five", "woman", "Faisalabad", "fsd-samanabad")
+);
 
 async function call(name, method, url, { body = {}, token, query = {} } = {}) {
   const r = R[name], req = { headers: token ? { authorization: "Bearer " + token } : {}, body, query, params: {}, ip: "10.0.0.1" };
@@ -53,6 +93,11 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCA
     eq(r.code, 201); eq(r.body.user.verified, 0); ok(r.body.devLink && r.body.devLink.includes("#verify/")); tk = r.body.token; me = r.body.user; verifyToken = r.body.devLink.split("#verify/")[1];
     eq((await call("auth", "POST", "/signup", { body: { name: "Dup", gender: "woman", email: "t@x.com", password: "Passw0rd1" } })).code, 409);
     eq((await call("auth", "POST", "/signup", { body: { name: "Weak", email: "w@x.com", password: "short" } })).code, 400);
+    store.db.requests.push(
+      { id: store.id(), from: 5, to: me.id, status: "pending", at: Date.now() },
+      { id: store.id(), from: 4, to: me.id, status: "pending", at: Date.now() + 1 }
+    );
+    store.save();
   });
   await t("unverified users cannot send requests or messages; verifying unlocks them", async () => {
     eq((await call("requests", "POST", "/", { token: tk, body: { to: 1 } })).code, 403);
@@ -86,8 +131,8 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCA
   await t("discover: two-way scores, commute distance, filters, price check", async () => {
     let r = await call("people", "GET", "/", { token: tk }); eq(r.code, 200); eq(r.body.length, 4); ok(r.body.every(o => o.gender === "woman"), "only same-gender profiles are suggested");
     eq((await call("requests", "POST", "/", { token: tk, body: { to: 2 } })).code, 403, "cross-gender requests are rejected"); ok(r.body.every(o => o.tags.length <= 2), "at most two tags per profile");
-    const noor = r.body.find(o => o.name === "Noor"); ok(noor.match.you != null && noor.match.them != null, "mutual score parts"); ok(noor.match.commute_km != null || noor.match.area_km != null, "distance present");
-    console.log("      ranking:", r.body.map(o => `${o.name}:${o.match.block || o.match.s}`).join(" "), "| engine:", noor.match.engine);
+    const sampleProfile = r.body.find(o => o.name === "Test Profile Three"); ok(sampleProfile.match.you != null && sampleProfile.match.them != null, "mutual score parts"); ok(sampleProfile.match.commute_km != null || sampleProfile.match.area_km != null, "distance present");
+    console.log("      ranking:", r.body.map(o => `${o.name}:${o.match.block || o.match.s}`).join(" "), "| engine:", sampleProfile.match.engine);
     r = await call("people", "GET", "/", { token: tk, query: { type: "flat", beds: "2", furn: "1" } }); ok(r.body.every(o => o.type === "flat" && o.beds === 2 && o.furn === 1));
     const h = await call("people", "GET", "/3", { token: tk }); ok(h.body.price && h.body.price.low <= h.body.price.mid && h.body.price.mid <= h.body.price.high, "price band"); ok(["below", "fair", "above"].includes(h.body.price.verdict));
     const p = await call("people", "POST", "/price", { token: tk, body: { city: "London", type: "flat", beds: 2, furn: 1, min: 100, max: 120 } }); eq(p.body.verdict, "below");
@@ -125,24 +170,27 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCA
   await t("requests and chat: moderation, smart replies, read receipts", async () => {
     const reqs = (await call("requests", "GET", "/", { token: tk })).body; eq(reqs.incoming.length, 2);
     eq((await call("requests", "POST", `/${reqs.incoming[0].id}/respond`, { token: tk, body: { action: "accept" } })).code, 200);
-    const sara = reqs.incoming[0].user.id;
-    let r = await call("messages", "POST", `/${sara}`, { token: tk, body: { text: "Hi! When can I move in and what is the rent?" } }); eq(r.code, 201); ok(!r.body.warning);
-    r = await call("messages", "POST", `/${sara}`, { token: tk, body: { text: "send the deposit first by western union, no viewing needed" } }); eq(r.code, 400);
-    r = await call("messages", "POST", `/${sara}`, { token: tk, body: { text: "sure, call me on 0300 1234567" } }); eq(r.code, 201); ok(r.body.warning, "contact details trigger a safety warning");
+    const contactId = reqs.incoming[0].user.id;
+    let r = await call("messages", "POST", `/${contactId}`, { token: tk, body: { text: "Hi! When can I move in and what is the rent?" } }); eq(r.code, 201); ok(!r.body.warning);
+    r = await call("messages", "POST", `/${contactId}`, { token: tk, body: { text: "send the deposit first by western union, no viewing needed" } }); eq(r.code, 400);
+    r = await call("messages", "POST", `/${contactId}`, { token: tk, body: { text: "sure, call me on 0300 1234567" } }); eq(r.code, 201); ok(r.body.warning, "contact details trigger a safety warning");
     eq((await call("messages", "POST", "/4", { token: tk, body: { text: "hi" } })).code, 403, "not connected");
-    ok(!store.db.messages.some(m => m.from === sara), "demo users do not auto-reply to messages (DEMO_AUTOREPLY is off)");
+    eq(store.db.messages.filter(m => m.from === me.id && m.to === contactId).length, 2, "messages are stored without fabricated replies");
     const s = await call("messages", "POST", "/suggest", { token: tk, body: { text: "Hey, when can you move in?" } }); eq(s.body.intent, "ask_movein"); ok(s.body.suggestions.length === 3);
-    const editable = store.db.messages.find(m => m.from === me.id && m.to === sara && !m.deleted);
-    const edited = await call("messages", "PUT", `/${sara}/${editable.id}`, { token: tk, body: { text: "Updated message text" } }); eq(edited.code, 200); eq(edited.body.text, "Updated message text"); ok(edited.body.edited);
-    const deleted = await call("messages", "DELETE", `/${sara}/${editable.id}`, { token: tk }); eq(deleted.code, 200); ok(store.db.messages.find(m => m.id === editable.id).deleted);
-    eq((await call("messages", "PUT", `/${sara}/${editable.id}`, { token: tk, body: { text: "Trying again" } })).code, 404, "deleted messages cannot be edited");
+    const editable = store.db.messages.find(m => m.from === me.id && m.to === contactId && !m.deleted);
+    const edited = await call("messages", "PUT", `/${contactId}/${editable.id}`, { token: tk, body: { text: "Updated message text" } }); eq(edited.code, 200); eq(edited.body.text, "Updated message text"); ok(edited.body.edited);
+    const deleted = await call("messages", "DELETE", `/${contactId}/${editable.id}`, { token: tk }); eq(deleted.code, 200); ok(store.db.messages.find(m => m.id === editable.id).deleted);
+    eq((await call("messages", "PUT", `/${contactId}/${editable.id}`, { token: tk, body: { text: "Trying again" } })).code, 404, "deleted messages cannot be edited");
     store.db.messages.forEach(m => { m.at = Date.now() - 1; });
-    eq((await call("messages", "GET", `/${sara}`, { token: tk })).code, 200); eq((await call("messages", "GET", "/unread", { token: tk })).body.n, 0);
+    eq((await call("messages", "GET", `/${contactId}`, { token: tk })).code, 200); eq((await call("messages", "GET", "/unread", { token: tk })).body.n, 0);
     const outgoing = await call("requests", "POST", "/", { token: tk, body: { to: 1 } }); eq(outgoing.code, 201);
   });
-  await t("demo user answers a request using their side of the score", async () => {
-    await sleep(4300); const r = (await call("requests", "GET", "/", { token: tk })).body.outgoing.find(q => q.user.id === 1);
-    ok(["accepted", "declined"].includes(r.status), "demo user decided: " + r.status); console.log("      Ayesha:", r.status, "(they would rate you", r.user.match.them + "%)");
+  await t("requests remain pending until the recipient responds", async () => {
+    const outgoing = (await call("requests", "GET", "/", { token: tk })).body.outgoing.find(q => q.user.id === 1);
+    eq(outgoing.status, "pending");
+    const recipientToken = JSON.stringify({ uid: 1, tv: 0 });
+    const response = await call("requests", "POST", `/${outgoing.id}/respond`, { token: recipientToken, body: { action: "accept" } });
+    eq(response.code, 200); eq(response.body.status, "accepted");
   });
   await t("admin retraining endpoint is protected and talks to the AI service", async () => {
     eq((await call("admin", "POST", "/retrain", { token: tk })).code, 403);

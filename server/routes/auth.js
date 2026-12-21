@@ -21,7 +21,6 @@ r.post("/signup", wrap(async (req, res) => {
     smoke: 0, pets: 0, nosmoke: 0, nopets: 0, role: "seeker", type: "room", beds: 1, furn: 0, bio: "", profession: "", photo: "", w: { sleep: 3, clean: 3, guests: 2, noise: 2 },
     saved: [], blocked: [], movein: "", stay: "6", done: 0, verified: 0, tv: 0, fails: 0, lockUntil: 0 };
   db.users.push(u);
-  db.users.filter(d => d.id < 100 && d.id !== 1 && d.gender === u.gender).slice(0, 2).forEach(d => db.requests.push({ id: id(), from: d.id, to: u.id, status: "pending", at: Date.now() })); // demo requests respect the same-gender matching rule
   const mail = await sendVerify(u); save();
   res.status(201).json({ token: tok(u), user: self(u), ...mail });
 }));
@@ -52,7 +51,7 @@ r.post("/forgot", wrap(async (req, res) => { // always answers the same so it ca
   const email = String(req.body.email || "").trim().toLowerCase();
   if (!limit("forgot:" + ip(req) + email, 5, 3600e3)) return bad(res, 429, "Too many requests. Try again later.");
   const u = db.users.find(x => x.email === email); let extra = {};
-  if (u && u.id >= 100) { const t = newToken(u, "reset", 3600e3), link = `${cfg.appUrl}/#reset/${t}`; extra = await mailer.send({ to: u.email, subject: "Reset your RoomieMatch password", link, text: `Reset your password: ${link}\n(The link expires in 1 hour. If you did not ask for this, ignore this email.)` }); }
+  if (u) { const t = newToken(u, "reset", 3600e3), link = `${cfg.appUrl}/#reset/${t}`; extra = await mailer.send({ to: u.email, subject: "Reset your RoomieMatch password", link, text: `Reset your password: ${link}\n(The link expires in 1 hour. If you did not ask for this, ignore this email.)` }); }
   res.json({ ok: true, ...extra });
 }));
 r.post("/reset", (req, res) => {

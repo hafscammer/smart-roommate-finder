@@ -1,9 +1,8 @@
-const cfg = require("../config"), r = require("express").Router(), { db, save, id, pub, connected } = require("../db"), auth = require("../middleware/auth"), ai = require("../services/ai"), rt = require("../services/realtime");
+const r = require("express").Router(), { db, save, id, pub, connected } = require("../db"), auth = require("../middleware/auth"), ai = require("../services/ai"), rt = require("../services/realtime");
 r.use(auth);
 const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const visible = (m, me) => (m.from === me || m.to === me) && m.at <= Date.now();
 const user = i => db.users.find(u => u.id === i);
-const CANNED = ["Hi! Great to hear from you. When are you hoping to move in?", "Sounds good. Are you free for a quick call this week?", "Thanks for reaching out. Tell me a bit more about your routine."];
 
 r.get("/", (req, res) => { // conversations with accepted connections
   const me = req.uid, ms = db.messages.filter(m => visible(m, me));
@@ -60,13 +59,6 @@ r.post("/:uid", auth.verified, wrap(async (req, res) => {
   const mod = await ai.moderate(text); if (mod.action === "block") return res.status(400).json({ error: mod.reason });
   const m = { id: id(), from: me, to: o, text, at: Date.now() }; db.messages.push(m);
   rt.send(o, { type: "message", message: m, from: pub(user(me)) });
-  if (o < 100 && cfg.demoAutoReply) { // opt-in (DEMO_AUTOREPLY=1): a demo user answers with the smart-reply model, shown typing first
-    const demo = user(o), s = await ai.suggest(text, pub(demo)), delay = 2200 + Math.random() * 1800;
-    const reply = { id: id(), from: o, to: me, text: (s.suggestions && s.suggestions[0]) || CANNED[Math.floor(Math.random() * CANNED.length)], at: Date.now() + delay };
-    db.messages.push(reply);
-    setTimeout(() => rt.send(me, { type: "typing", from: o }), 900).unref();
-    setTimeout(() => rt.send(me, { type: "message", message: reply, from: pub(demo) }), delay).unref();
-  }
   save(); res.status(201).json({ ...m, warning: mod.action === "warn" ? mod.reason : undefined });
 }));
 module.exports = r;

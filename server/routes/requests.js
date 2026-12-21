@@ -3,10 +3,6 @@ r.use(auth);
 const user = i => db.users.find(u => u.id === i);
 const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
-function resolveDemo(qid) { // a demo user answers a few seconds after the request
-  const q = db.requests.find(x => x.id === qid); if (!q || q.status !== "pending" || !q.resolveAt) return;
-  q.status = q.resolveTo; save(); rt.send(q.from, { type: q.status, by: pub(user(q.to)) });
-}
 
 r.get("/", wrap(async (req, res) => {
   const me = user(req.uid), mine = db.requests.filter(q => q.from === me.id || q.to === me.id);
@@ -26,7 +22,6 @@ r.post("/", auth.verified, wrap(async (req, res) => {
   const same = q => [q.from, q.to].sort().join() === [me.id, to].sort().join();
   if (db.requests.some(q => same(q) && ["pending", "accepted"].includes(live(q)))) return res.status(409).json({ error: "A request already exists." });
   const q = { id: id(), from: me.id, to, status: "pending", at: Date.now() };
-  if (to < 100) { q.resolveAt = Date.now() + 4000; q.resolveTo = (m.them == null ? m.s : m.them) >= 50 ? "accepted" : "declined"; setTimeout(() => resolveDemo(q.id), 4000).unref(); } // demo users decide from THEIR side of the score
   db.requests.push(q); save(); rt.send(to, { type: "request", from: pub(me) }); res.status(201).json(q);
 }));
 

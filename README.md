@@ -7,7 +7,7 @@ A machine-learning roommate matching platform. Express API (JWT auth, WebSocket 
 - The profile wizard's “What the AI understood” panel shows occupation details alongside the existing lifestyle chips.
 - Added RoomieMatch logo, SVG favicon and web manifest, plus a reduced-motion-aware splash/reveal, staggered cards, count-up dashboard metrics and video-inspired blurred/circular route transitions.
 - Added an Aurora Glass visual refresh with frosted panels, soft gradients and a persistent collapsible sidebar. The sidebar state and light/dark preference are saved locally; mobile navigation remains usable.
-- Roommate discovery is gender-matched: women see women, men see men, and non-binary users see profiles with the same selected gender. New accounts must choose a gender; legacy demo profiles are explicitly assigned.
+- Roommate discovery is gender-matched. New accounts must choose a gender, and discovery returns compatible profiles.
 - Preserved both labs: Test Lab (taste-learning experiment) and AI Lab (free-text extraction playground).
 
 ## Run
@@ -23,7 +23,7 @@ npm run ai:train:public
 npm install
 npm start                                # http://localhost:3000
 ```
-Demo login: `ayesha@demo.test` / `Demo1234!` (also hamza, sara, bilal... @demo.test). Without the Python service the app still works and falls back to rule-based scoring; the sidebar shows which engine is active.
+The database starts empty. Create an account through **Sign up**. Without the Python service the app still works and falls back to rule-based scoring; the sidebar shows which engine is active.
 
 Optional services (all off by default, see `.env.example`):
 - **MongoDB**: `docker compose up -d mongo`, then `MONGO_URL=mongodb://127.0.0.1:27017 npm start`.
@@ -81,7 +81,7 @@ The app already exports accepted/declined connection outcomes. Run `npm run ai:e
 
 Until sufficient first-party outcomes exist, compatibility and ranking metrics are synthetic benchmark results. They show that the code can recover patterns from its generated data; they do **not** establish accuracy on real people. Profession extraction is separately tested on authored free-text regression cases, but those are development checks, not a statistically representative external benchmark. The public occupation dictionary improves vocabulary coverage, while context classification remains dependent on the synthetic context examples and the rule layer. Taste Lab simulation measures whether a preference learner can recover simulated preferences, not whether it predicts a person's real-life roommate satisfaction. Commute coordinates in `shared/places.json` are approximate demo values.
 
-Demo users answer connection requests after a few seconds; they do not answer chat messages unless you set `DEMO_AUTOREPLY=1`. A night/day toggle sits at the top right, and scrollbars are hidden while scrolling still works.
+Connection requests remain pending until the recipient accepts or declines them. A night/day toggle sits at the top right, and scrollbars are hidden while scrolling still works.
 
 ## Accounts and security
 bcrypt passwords, JWT sessions (a password change invalidates old tokens), lockout after 5 failed logins, rate limits on login, sign-up, resend and reset, e-mail verification (unverified users can browse but not send requests or messages), password reset by single-use hashed tokens with expiry, no account enumeration on "forgot password", validated photo uploads, security headers.
@@ -152,7 +152,7 @@ The fetcher needs an internet connection to reach Harvard Dataverse and Hugging 
 - Sidebar says "Rule-based fallback": the Python service is not running on port 8000 (`AI_URL` / `AI_PORT`).
 - "The RoomieMatch server did not answer": run `npm install`, `npm start`, open http://localhost:3000.
 - Port 3000 in use: `PORT=3001 npm start` (PowerShell: `$env:PORT=3001; npm start`).
-- Reset demo data: stop the server and delete `server/data/db.json`.
+- Reset local development data: stop the server and delete `server/data/db.json`. This removes all locally stored account and activity data.
 
 ## Spiral model
 1 prototype, 2 backend and auth, 3 profile builder and chat, 4 Python ML pipeline, 5 production hardening (verification and reset, MongoDB, WebSockets, S3), 6 ML everywhere (two-way scores, commute, safety, price, smart replies, retraining loop), 7 public-data provenance and user-disjoint real-feedback evaluation. Next: collect enough opt-in real outcomes, add an admin review console and independently validate fairness and safety before deployment.

@@ -15,14 +15,14 @@ This is a separate Cloudflare Workers + D1 conversion. It does not modify the or
 
 ## Deliberate limitations
 
-- SMTP email is not configured. New signups are activated for this demo; email verification and reset-link endpoints explain that they are unavailable. Password recovery needs a separately configured email provider and secure token workflow.
+- SMTP email is not configured by default. Configure `RESEND_API_KEY` and `MAIL_FROM` for email delivery. Without a mail provider, authentication may return development links; do not expose that configuration as a production service.
 - Admin retraining is intentionally disabled on Workers. Model training should run offline or on a separate compute service.
-- This is a demo migration, not a security-reviewed production deployment. It includes D1-backed account/IP rate limits and account lockout, but add edge-level abuse controls, a proper email provider, privacy/data export/deletion, and operational monitoring before public use.
+- This Cloudflare conversion is not a security-reviewed production deployment. It includes D1-backed account/IP rate limits and account lockout, but add edge-level abuse controls, a proper email provider, privacy/data export/deletion, and operational monitoring before public use.
 - Durable Objects and D1 have finite free quotas. Stay within Cloudflare's current free allowances; do not enable paid billing unless you explicitly choose to.
 
 ## Existing D1 database
 
-`wrangler.jsonc` points to the already-created `roomiematch-db` database ID. The existing 8 users and historical requests/messages/feedback are intended to remain intact. The current D1 snapshot previously checked contained 8 users, 2 requests, 18 messages, 0 reports and 1 feedback record. Authentication supports the migrated PBKDF2-SHA256 hashes and legacy bcrypt hashes. **Do not run a DROP, reset, seed, or destructive migration.** `migrations/0001_schema.sql` is a reference schema for a fresh database only; it is not needed for the existing D1 instance if its tables already exist. The Worker creates the small `auth_limits` table on first authentication use if it is missing.
+`wrangler.jsonc` points to the existing `roomiematch-db` database ID. The repository no longer seeds demo accounts. Migration `0004_remove_demo_accounts.sql` removes legacy `@demo.test` users and their associated requests, messages, reports, feedback, and saved/blocked references. Back up the database before applying it; it is intentionally destructive to those test records but leaves other user accounts intact. Do not apply it to a database unless you intend to remove those legacy demo records. Historical migrations `0002` and `0003` are retained unchanged for migration-history compatibility; they only update password hashes on legacy demo rows and do not create accounts. Migration `0004` removes those rows. `migrations/0001_schema.sql` is a reference schema for a fresh database only. The Worker creates the small `auth_limits` table on first authentication use if it is missing.
 
 ## Setup
 
@@ -41,7 +41,7 @@ This is a separate Cloudflare Workers + D1 conversion. It does not modify the or
    ```powershell
    npm run dev
    ```
-   The D1 binding is configured with `remote: true`, so local Worker requests use the existing remote D1 database. Be careful: write requests can modify real D1 records. Use demo accounts and avoid destructive operations.
+   The D1 binding is configured with `remote: true`, so local Worker requests use the existing remote D1 database. Be careful: write requests can modify real D1 records. Use a separate test database for development and never test with customer data.
 7. Only after the complete manual/API test plan passes, consider deployment. Deployment registers the Durable Object class migration and publishes the Worker. It does not require adding a payment card for the Free plan, but Cloudflare may change its product limits; stop if any billing/upgrade prompt appears.
 
 ## Secrets
