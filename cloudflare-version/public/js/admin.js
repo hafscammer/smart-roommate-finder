@@ -137,8 +137,9 @@ async function render(tab) {
   catch (error) { if (seq === renderSequence) app.innerHTML = `<div class="error-state">${esc(error.message || "Unable to load this section.")}</div>`; }
 }
 async function endSessionAndShowLogin(){
-  const links=app.querySelectorAll("[data-admin-signin]");
+  const links=app.querySelectorAll("[data-admin-signin]"),signout=$("#logout");
   links.forEach(x=>{x.setAttribute("aria-disabled","true");x.textContent="Ending session…";});
+  if(signout)signout.disabled=true;
   try{
     const response=await fetch("/api/auth/logout",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:"{}"});
     if(!response.ok)throw new Error("The current session could not be ended. Please retry.");
@@ -146,7 +147,9 @@ async function endSessionAndShowLogin(){
     location.replace("/#auth");
   }catch(error){
     links.forEach(x=>{x.removeAttribute("aria-disabled");x.textContent="Try signing in again";});
+    if(signout)signout.disabled=false;
     const note=$("#admin-session-error");if(note)note.textContent=error.message||"Could not end the current session. Check your connection and retry.";
+    if(!note)toast(error.message||"Could not end the current session. Check your connection and retry.");
   }
 }
 async function showSignInGate(message){
