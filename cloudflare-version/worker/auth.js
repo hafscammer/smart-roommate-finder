@@ -34,7 +34,7 @@ export async function handleAuth(request,env,path){const db=env.roomiematch_db,m
   let u=await db.prepare("SELECT * FROM users WHERE lower(email)=?").bind(identity.email).first();
   let profile=u?JSON.parse(u.data_json||"{}"):null;
   const phone=String(body.phone||"").trim(),gender=String(body.gender||"");
-  if(!profile||!profile.phone){
+  if(!profile||!validPhone(profile.phone)){
    if(!phone||!validPhone(phone))return json({profileRequired:true,name:profile?.name||identity.name,email:identity.email,error:"Add a valid international phone number to continue."});
    if(!["male","female"].includes(gender))return json({profileRequired:true,name:profile?.name||identity.name,email:identity.email,error:"Choose your gender to continue."});
    const duplicate=await db.prepare("SELECT id FROM users WHERE json_extract(data_json,'$.phone')=? AND id<>? LIMIT 1").bind(phone,u?.id||0).first();
@@ -46,7 +46,7 @@ export async function handleAuth(request,env,path){const db=env.roomiematch_db,m
    await db.prepare("INSERT INTO users(id,email,pass_hash,fails,lock_until,token_version,data_json) VALUES(?,?,?,0,0,0,?)").bind(id,identity.email,"",JSON.stringify(profile)).run();
    u={id,email:identity.email,data_json:JSON.stringify(profile),token_version:0};
   }else{
-   profile=profile||{};if(!profile.phone){profile.phone=phone;profile.phoneVerified=false;}
+   profile=profile||{};if(!validPhone(profile.phone)){profile.phone=phone;profile.phoneVerified=false;}
    if(!profile.gender)profile.gender=gender;
    profile.googleSub=identity.sub;profile.verified=1;if(!profile.name)profile.name=identity.name;
    await db.prepare("UPDATE users SET data_json=? WHERE id=?").bind(JSON.stringify(profile),u.id).run();u={...u,data_json:JSON.stringify(profile)};
