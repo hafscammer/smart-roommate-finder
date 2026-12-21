@@ -8,7 +8,7 @@ A machine-learning roommate matching platform. Express API (JWT auth, WebSocket 
 - Added RoomieMatch logo, SVG favicon and web manifest, plus a reduced-motion-aware splash/reveal, staggered cards, count-up dashboard metrics and video-inspired blurred/circular route transitions.
 - Added an Aurora Glass visual refresh with frosted panels, soft gradients and a persistent collapsible sidebar. The sidebar state and light/dark preference are saved locally; mobile navigation remains usable.
 - Roommate discovery is gender-matched. New accounts must choose a gender, and discovery returns compatible profiles.
-- Preserved both labs: Test Lab (taste-learning experiment) and AI Lab (free-text extraction playground).
+- Added a role-aware admin workspace, administrator-only AI Lab navigation, and personal interests in Test Lab for every signed-in user.
 
 ## Run
 ```
@@ -29,7 +29,7 @@ Optional services (all off by default, see `.env.example`):
 - **MongoDB**: `docker compose up -d mongo`, then `MONGO_URL=mongodb://127.0.0.1:27017 npm start`.
 - **E-mail**: `SMTP_URL=smtp://user:pass@host:587` (uses `nodemailer`). Without it, verification and reset links are printed in the terminal and shown in the UI in dev mode.
 - **Photo storage**: `S3_BUCKET=my-bucket S3_REGION=eu-west-1` (uses `@aws-sdk/client-s3`). Default is local disk.
-- **Automatic retraining**: set the same `AI_ADMIN_TOKEN` for both processes and `AI_RETRAIN_HOURS=24`.
+- **Admin accounts**: create a normal account first, add its email to `ADMIN_EMAILS`, then restart the server. Admins get `/admin.html`; users cannot self-assign admin access at sign-up. Keep `ADMIN_EMAILS` private to the operator.\n- **Automatic retraining**: set the same `AI_ADMIN_TOKEN` for both processes and `AI_RETRAIN_HOURS=24`.
 
 ## Where machine learning is used
 | Feature | Model | Where you see it |
@@ -112,7 +112,7 @@ client/                     index.html, css/styles.css, js/ (main, components, a
 
 ## Known limits
 - The MongoDB adapter keeps the working set in memory and writes changes back (single server instance). Fine for a course project; move to per-query access for scale.
-- Chat history, reports and moderation queues have no admin UI yet.
+- The first admin workspace is intentionally read-only for user and report records; account suspension, report resolution, and destructive moderation actions are not included yet.
 - The browser UI was not run in an automated browser test here.
 - Real SMTP, a live MongoDB server and live S3 were not available while building, so those paths are covered only by stand-ins.
 
