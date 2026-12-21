@@ -33,6 +33,7 @@ async function sendTransactionalEmail(env,to,subject,textBody,htmlBody,idempoten
 }
 function resetCode(){return String(crypto.getRandomValues(new Uint32Array(1))[0]%100000000).padStart(8,"0");}
 function clearResetFields(profile){for(const key of ["resetOtpHash","resetOtpExpiresAt","resetOtpAttempts","resetOtpSentAt","resetTokenHash","resetTokenExpiresAt"])delete profile[key];}
+function clearOtpFields(profile){for(const key of ["resetOtpHash","resetOtpExpiresAt","resetOtpAttempts","resetOtpSentAt"])delete profile[key];}
 async function requestPasswordReset(db,request,env,body){
  const email=String(body.email||"").trim().toLowerCase(),generic={success:true,message:"If an account exists for that email, a verification code will be sent."};
  const challenge=await verifyTurnstile(env,request,body.turnstileToken);if(!challenge.ok)return json({error:challenge.error},challenge.status);
@@ -56,9 +57,9 @@ async function verifyPasswordResetCode(db,request,env,body){
  if(!await rateLimit(db,request,"password-reset-verify:"+emailHash,8,900000)||!await rateLimit(db,request,"password-reset-verify-account:"+emailHash,12,900000,true))return json(generic,429);
  const user=await db.prepare("SELECT id,email,token_version,data_json FROM users WHERE lower(email)=? LIMIT 1").bind(email).first();if(!user)return json(generic,400);
  const profile=JSON.parse(user.data_json||"{}"),now=Date.now();
- if(!profile.resetOtpHash||Number(profile.resetOtpExpiresAt||0)<=now||Number(profile.resetOtpAttempts||0)>=5){clearResetFields(profile);await db.prepare("UPDATE users SET data_json=? WHERE id=?").bind(JSON.stringify(profile),user.id).run();return json(generic,400);}
+ if(!profile.resetOtpHash||Number(profile.resetOtpExpiresAt||0)<=now||Number(profile.resetOtpAttempts||0)>=5){clearOtpFields(profile);await db.prepare("UPDATE users SET data_json=? WHERE id=?").bind(JSON.stringify(profile),user.id).run();return json(generic,400);}
  const candidate=await hmac(env.JWT_SECRET,"roomiematch-password-reset:"+user.id+":"+email+":"+code);
- if(!constantTimeTextEqual(candidate,profile.resetOtpHash)){profile.resetOtpAttempts=Number(profile.resetOtpAttempts||0)+1;if(profile.resetOtpAttempts>=5)clearResetFields(profile);await db.prepare("UPDATE users SET data_json=? WHERE id=?").bind(JSON.stringify(profile),user.id).run();return json(generic,400);}
+ if(!constantTimeTextEqual(candidate,profile.resetOtpHash)){profile.resetOtpAttempts=Number(profile.resetOtpAttempts||0)+1;if(profile.resetOtpAttempts>=5)clearOtpFields(profile);await db.prepare("UPDATE users SET data_json=? WHERE id=?").bind(JSON.stringify(profile),user.id).run();return json(generic,400);}
  const resetToken=await signToken({uid:user.id,tv:Number(user.token_version||0),scope:"password-reset",nonce:randomSecret()},env.JWT_SECRET,300);
  clearResetFields(profile);profile.resetTokenHash=await sha256(resetToken);profile.resetTokenExpiresAt=now+300000;
  await db.prepare("UPDATE users SET data_json=? WHERE id=?").bind(JSON.stringify(profile),user.id).run();
