@@ -16,7 +16,7 @@ async function decorate(me,rows,requests,feedback,env){
 }
 async function saveProfile(db,row,p){await db.prepare("UPDATE users SET data_json=? WHERE id=?").bind(JSON.stringify(p),row.id).run();return {...row,data_json:JSON.stringify(p)};}
 const clamp=(v,a,b,d)=>Math.min(b,Math.max(a,Number(v)||d));
-const validPhone=value=>{const phone=String(value||"").trim();if(!/^\\+[1-9]\\d{7,14}$/.test(phone))return false;const digits=phone.slice(1);return !/^([0-9])\\1+$/.test(digits)&&!/^(?:0123456789|1234567890|9876543210)$/.test(digits.slice(-10));};
+const validPhone=value=>{const phone=String(value||"").trim();if(!/^\+[1-9]\d{7,14}$/.test(phone))return false;const digits=phone.slice(1);return !/^([0-9])\1+$/.test(digits)&&!/^(?:0123456789|1234567890|9876543210)$/.test(digits.slice(-10));};
 export async function handlePeople(request,env,path,authRow){const db=env.roomiematch_db,me=publicUser(authRow),url=new URL(request.url),method=request.method;let body={};
  // Save and block are body-less POST actions from the frontend. Only parse a body
  // when the route actually consumes one; an empty POST must not fail JSON parsing.
