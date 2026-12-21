@@ -1,6 +1,6 @@
 const K = "rm_token";
 export const token = () => { try { return !!localStorage.getItem(K); } catch (e) { return false; } };
-export const setToken = t => { try { if(t) localStorage.setItem(K, "1"); else { localStorage.removeItem(K); fetch("/api/auth/logout", {method:"POST",credentials:"same-origin"}).catch(()=>{}); } } catch (e) {} };
+export const setToken = t => { try { if(t) localStorage.setItem(K, "1"); else { localStorage.removeItem(K); fetch("/api/auth/logout", {method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:"{}"}).catch(()=>{}); } } catch (e) {} };
 const HELP = "The RoomieMatch server did not answer. Run npm start in the project folder, then open http://localhost:3000 (not the HTML file directly, and not Live Server).";
 export async function api(path, method = "GET", body) {
   let r;
