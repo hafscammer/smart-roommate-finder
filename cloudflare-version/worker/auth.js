@@ -79,6 +79,24 @@ async function completePasswordReset(db,env,body){
 }
 export async function handleAuth(request,env,path){const db=env.roomiematch_db,method=request.method;let body={};if(method==="POST"){try{body=await request.json();}catch{return json({error:"Invalid request body."},400);}}
  if(path==="/api/auth/config"&&method==="GET")return json({googleClientId:env.GOOGLE_CLIENT_ID||"",turnstileSiteKey:env.TURNSTILE_SITE_KEY||""});
+ if(path==="/api/auth/password-signup"&&method==="POST"){
+  const email=String(body.email||"").trim().toLowerCase(),password=String(body.password||"");
+  if(!email||email.length>254||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))return json({error:"Enter a valid email address."},400);
+  if(!pwOk(password))return json({error:"Use a passphrase of at least 15 characters (maximum 128)."},400);
+  const challenge=await verifyTurnstile(env,request,body.turnstileToken);if(!challenge.ok)return json({error:challenge.error},challenge.status);
+  const emailBucket=await sha256(email);
+  if(!await rateLimit(db,request,"password-signup:"+emailBucket,5,3600000)||!await rateLimit(db,request,"password-signup-account:"+emailBucket,5,3600000,true))return json({error:"Too many account creation attempts. Please wait and try again."},429);
+  if(adminEmails(env).includes(email))return json({error:"This email cannot be registered through public sign-up."},403);
+  const existing=await db.prepare("SELECT id FROM users WHERE lower(email)=? LIMIT 1").bind(email).first();
+  if(existing)return json({error:"An account with this email already exists. Please sign in instead."},409);
+  const passHash=await hashPassword(password),profile=initialProfile("New member","","","");
+  const id=Number((await db.prepare("SELECT COALESCE(MAX(id),0)+1 AS id FROM users").first()).id);
+  try{await db.prepare("INSERT INTO users(id,email,pass_hash,fails,lock_until,token_version,data_json) VALUES(?,?,?,0,0,0,?)").bind(id,email,passHash,JSON.stringify(profile)).run();}
+  catch(error){const duplicate=await db.prepare("SELECT id FROM users WHERE lower(email)=? LIMIT 1").bind(email).first();if(duplicate)return json({error:"An account with this email already exists. Please sign in instead."},409);throw error;}
+  const user=await db.prepare("SELECT id,email,token_version,data_json FROM users WHERE id=?").bind(id).first();
+  const token=await signToken({uid:id,tv:Number(user.token_version||0)},env.JWT_SECRET);
+  return sessionJson({user:roleUser(user,env)},token);
+ }
  if(path==="/api/auth/password-login"&&method==="POST"){
   const email=String(body.email||"").trim().toLowerCase(),password=String(body.password||"");
   const generic={error:"Email or password is incorrect."};
