@@ -132,7 +132,7 @@ const views = {
     ${sec("Review", `<div id="rv"></div><div class="note"><b>AI tags (up to 2):</b> <span id="pt"></span></div><div class="err" id="err" role="status"></div>`)}
     <div class="nav2"><button type="button" class="g" data-act="back">Back</button><div class="navr"><button type="button" data-act="next">Next</button><button id="sv" hidden>Save profile</button></div></div></form></div>
     <p class="profile-logout"><a href="#" data-act="out">Log out</a></p>`;
-    fill($("#pf"), { ...me, beds: Math.min(me.beds, 4), ...Object.fromEntries(TR.flatMap(t => [[t.k, snap(me[t.k])], ["w_" + t.k, snap(me.w[t.k])]])) }); show(); paintChips(); paintPhoto(); $("#sel-area").dataset.v = me.area || ""; $("#sel-anchor").dataset.v = me.anchor || ""; if ((me.bio || "").trim().length >= 8) extractNow(false); if (!/^\\+[1-9]\\d{7,14}$/.test(String(me.phone||""))) { $("#profile-editor").hidden = false; $(".profile-page-head")?.classList.add("editing"); toast("Add a valid mobile number to continue using RoomieMatch."); }
+    fill($("#pf"), { ...me, beds: Math.min(me.beds, 4), ...Object.fromEntries(TR.flatMap(t => [[t.k, snap(me[t.k])], ["w_" + t.k, snap(me.w[t.k])]])) }); show(); paintChips(); paintPhoto(); $("#sel-area").dataset.v = me.area || ""; $("#sel-anchor").dataset.v = me.anchor || ""; if ((me.bio || "").trim().length >= 8) extractNow(false); if (!/^\+[1-9]\d{7,14}$/.test(String(me.phone||""))) { $("#profile-editor").hidden = false; $(".profile-page-head")?.classList.add("editing"); toast("Add a valid mobile number to continue using RoomieMatch."); }
   },
 
   async "ai-lab"() {
@@ -477,7 +477,7 @@ setTimeout(finishPreloader, 3500);
     try {
       me = await api("/auth/me");
       if (me?.isAdmin && me.phone) { location.replace("/admin.html"); return; }
-      if (!/^\\+[1-9]\\d{7,14}$/.test(String(me.phone||""))) location.hash = "#profile";
+      if (!/^\+[1-9]\d{7,14}$/.test(String(me.phone||""))) location.hash = "#profile";
       await badges();
     } catch (e) { me = null; }
   }
