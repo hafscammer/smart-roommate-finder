@@ -12,7 +12,7 @@ async function ensureTables(db){
   db.prepare("CREATE TABLE IF NOT EXISTS rm_notifications (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'announcement', created_at INTEGER NOT NULL, read_at INTEGER, created_by TEXT NOT NULL)")
  ]);
  await db.prepare("CREATE INDEX IF NOT EXISTS idx_rm_notifications_user ON rm_notifications(user_id,created_at DESC)").run();
- await db.prepare("DELETE FROM admin_audit WHERE created_at < ?").bind(Date.now()-180*86400000).run();
+ await db.prepare("DELETE FROM admin_audit WHERE created_at < ?").bind(Date.now()-30*86400000).run();
  schemaReady=true;
 }
 async function audit(db,actor,action,type,id,detail=""){
@@ -27,12 +27,11 @@ async function handleExport(request,db){
   users:{sql:"SELECT id,email,data_json FROM users ORDER BY id",cols:[["User ID",r=>r.id],["Email",r=>r.email],["Name",r=>parseRow(r).name],["City",r=>parseRow(r).city],["Google verified",r=>parseRow(r).verified?"Yes":"No"],["Profile complete",r=>parseRow(r).done?"Yes":"No"],["Suspended",r=>parseRow(r).suspended?"Yes":"No"],["Public listing",r=>parseRow(r).publicListing?"Yes":"No"],["Joined",r=>parseRow(r).createdAt]]},
   listings:{sql:"SELECT id,email,data_json FROM users ORDER BY id",filter:r=>{const p=parseRow(r);return p.done&&!p.deleted},cols:[["User ID",r=>r.id],["Role",r=>parseRow(r).role],["City",r=>parseRow(r).city],["Area",r=>parseRow(r).area],["Minimum rent",r=>parseRow(r).min],["Maximum rent",r=>parseRow(r).max],["Currency",r=>parseRow(r).currency],["Public",r=>parseRow(r).publicListing?"Yes":"No"],["Verified",r=>parseRow(r).verified?"Yes":"No"]]},
   requests:{sql:"SELECT id,from_user,to_user,status,created_at FROM requests ORDER BY created_at DESC",cols:[["Request ID",r=>r.id],["From user ID",r=>r.from_user],["To user ID",r=>r.to_user],["Status",r=>r.status],["Created at",r=>new Date(r.created_at).toISOString()]]},
-  messages:{sql:"SELECT id,from_user,to_user,message_text,created_at FROM messages ORDER BY created_at DESC",cols:[["Message ID",r=>r.id],["From user ID",r=>r.from_user],["To user ID",r=>r.to_user],["Message",r=>r.message_text],["Created at",r=>new Date(r.created_at).toISOString()]]},
   reports:{sql:"SELECT id,data_json FROM reports ORDER BY id DESC",cols:[["Report ID",r=>r.id],["Reporter user ID",r=>parseRow(r).by],["Target user ID",r=>parseRow(r).target],["Reason",r=>parseRow(r).reason],["Status",r=>parseRow(r).status||"open"],["Submitted at",r=>parseRow(r).at?new Date(parseRow(r).at).toISOString():""],["Resolution",r=>parseRow(r).resolution]]},
   feedback:{sql:"SELECT id,by_user,target_user,value,created_at FROM feedback ORDER BY created_at DESC",cols:[["Feedback ID",r=>r.id],["User ID",r=>r.by_user],["Target user ID",r=>r.target_user],["Value",r=>r.value],["Created at",r=>new Date(r.created_at).toISOString()]]},
   audit:{sql:"SELECT id,actor_email,action,target_type,target_id,detail,created_at FROM admin_audit ORDER BY created_at DESC",cols:[["Audit ID",r=>r.id],["Administrator",r=>r.actor_email],["Action",r=>r.action],["Target type",r=>r.target_type],["Target ID",r=>r.target_id],["Details",r=>r.detail],["Created at",r=>new Date(r.created_at).toISOString()]]}
  };
- const spec=specs[dataset];if(!spec)return json({error:"Choose users, listings, requests, messages, reports, feedback or audit."},400);
+ const spec=specs[dataset];if(!spec)return json({error:"Choose users, listings, requests, reports, feedback or audit."},400);
  const result=await db.prepare(spec.sql).all(),rows=(result.results||[]).filter(spec.filter||(()=>true));
  return csv("roomiematch-"+dataset+"-"+new Date().toISOString().slice(0,10)+".csv",rows,spec.cols);
 }
@@ -56,24 +55,20 @@ export async function handleAdmin(request,env,path,user){
  if(!path.startsWith("/api/admin/"))return json({error:"Not found."},404);
  try{
   await ensureTables(db);
-  await db.prepare("DELETE FROM admin_audit WHERE created_at < ?").bind(Date.now()-180*86400000).run();
+  await db.prepare("DELETE FROM admin_audit WHERE created_at < ?").bind(Date.now()-30*86400000).run();
   if(path==="/api/admin/overview"&&request.method==="GET"){
    const exclude=" AND json_extract(data_json,'$.deleted') IS NOT 1"+(admins.size?" AND lower(email) NOT IN ("+[...admins].map(()=>"?").join(",")+")":""),bind=[...admins];
-   const [u,v,p,s,r,m,q,allReq,allMsg]=await Promise.all([
+   const [u,v,p,s,r,q]=await Promise.all([
     db.prepare("SELECT COUNT(*) n FROM users WHERE 1=1"+exclude).bind(...bind).first(),
     db.prepare("SELECT COUNT(*) n FROM users WHERE json_extract(data_json,'$.verified')=1"+exclude).bind(...bind).first(),
     db.prepare("SELECT COUNT(*) n FROM users WHERE json_extract(data_json,'$.done')=1"+exclude).bind(...bind).first(),
     db.prepare("SELECT COUNT(*) n FROM users WHERE json_extract(data_json,'$.suspended')=1"+exclude).bind(...bind).first(),
     db.prepare("SELECT status,COUNT(*) n FROM requests GROUP BY status").all(),
-    db.prepare("SELECT COUNT(*) n FROM messages").first(),
     db.prepare("SELECT COUNT(*) n FROM reports WHERE COALESCE(json_extract(data_json,'$.status'),'open')='open'").first(),
-    db.prepare("SELECT COUNT(*) n FROM requests WHERE created_at>=?").bind(Date.now()-30*86400000).first(),
-    db.prepare("SELECT COUNT(*) n FROM messages WHERE created_at>=?").bind(Date.now()-30*86400000).first()
    ]);
    const counts=Object.fromEntries((r.results||[]).map(x=>[x.status,Number(x.n)]));
    const cms=await db.prepare("SELECT COUNT(*) n FROM rm_cms_items WHERE active=1").first();
-   const notes=await db.prepare("SELECT COUNT(*) n FROM rm_notifications WHERE created_at>=?").bind(Date.now()-30*86400000).first();
-   return json({users:Number(u?.n||0),verified:Number(v?.n||0),listings:Number(p?.n||0),suspended:Number(s?.n||0),pendingRequests:counts.pending||0,acceptedRequests:counts.accepted||0,messages:Number(m?.n||0),openReports:Number(q?.n||0),requests30d:Number(allReq?.n||0),messages30d:Number(allMsg?.n||0),activeContent:Number(cms?.n||0),notifications30d:Number(notes?.n||0)});
+   return json({users:Number(u?.n||0),verified:Number(v?.n||0),listings:Number(p?.n||0),suspended:Number(s?.n||0),pendingRequests:counts.pending||0,acceptedRequests:counts.accepted||0,openReports:Number(q?.n||0),activeContent:Number(cms?.n||0)});
   }
   if(path==="/api/admin/users"&&request.method==="GET"){
    const exclude=admins.size?" AND lower(email) NOT IN ("+[...admins].map(()=>"?").join(",")+")":"";
@@ -86,17 +81,18 @@ export async function handleAdmin(request,env,path,user){
    return json((rows.results||[]).map(row=>{const p=parseRow(row);return {...p,id:Number(row.id),status:p.status||"open",reporter:names.get(Number(p.by))||"Deleted user",targetName:names.get(Number(p.target))||"Deleted user"};}));
   }
   if(path==="/api/admin/audit"&&request.method==="GET"){
-   const rows=await db.prepare("SELECT id,actor_email,action,target_type,target_id,detail,created_at FROM admin_audit ORDER BY id DESC LIMIT 500").all();return json(rows.results||[]);
+   const url=new URL(request.url),days=Math.min(30,Math.max(1,Number(url.searchParams.get("days"))||1)),type=url.searchParams.get("type")==="report"?"report":"all",cutoff=Date.now()-days*86400000;
+   const rows=await db.prepare("SELECT id,actor_email,action,target_type,target_id,detail,created_at FROM admin_audit WHERE created_at>=? AND (?='all' OR target_type=?) ORDER BY created_at DESC LIMIT 1000").bind(cutoff,type,type).all();
+   return json(rows.results||[]);
   }
   if(path==="/api/admin/analytics"&&request.method==="GET"){
    const url=new URL(request.url),to=Math.min(Number(url.searchParams.get("to"))||Date.now(),Date.now()),from=Math.max(0,Number(url.searchParams.get("from"))||to-30*86400000);
-   const [req,msg,rep,fb]=await Promise.all([
+   const [req,rep,fb]=await Promise.all([
     db.prepare("SELECT status,COUNT(*) n FROM requests WHERE created_at BETWEEN ? AND ? GROUP BY status").bind(from,to).all(),
-    db.prepare("SELECT COUNT(*) n FROM messages WHERE created_at BETWEEN ? AND ?").bind(from,to).first(),
     db.prepare("SELECT COUNT(*) n FROM reports WHERE CAST(json_extract(data_json,'$.at') AS INTEGER) BETWEEN ? AND ?").bind(from,to).first(),
     db.prepare("SELECT COUNT(*) n FROM feedback WHERE created_at BETWEEN ? AND ?").bind(from,to).first()
    ]);
-   return json({from,to,requests:Object.fromEntries((req.results||[]).map(x=>[x.status,Number(x.n)])),messages:Number(msg?.n||0),reports:Number(rep?.n||0),feedback:Number(fb?.n||0)});
+   return json({from,to,requests:Object.fromEntries((req.results||[]).map(x=>[x.status,Number(x.n)])),reports:Number(rep?.n||0),feedback:Number(fb?.n||0)});
   }
   if(path==="/api/admin/export"&&request.method==="GET")return await handleExport(request,db);
   if(path==="/api/admin/cms"&&request.method==="GET"){const r=await db.prepare("SELECT * FROM rm_cms_items ORDER BY id DESC LIMIT 200").all();return json(r.results||[]);}
@@ -113,19 +109,6 @@ export async function handleAdmin(request,env,path,user){
   }
   const cmsDelete=path.match(/^\/api\/admin\/cms\/(\d+)$/);
   if(cmsDelete&&request.method==="DELETE"){const id=Number(cmsDelete[1]);await db.prepare("DELETE FROM rm_cms_items WHERE id=?").bind(id).run();await audit(db,actor,"cms_delete","cms",id);return json({ok:true,id});}
-  if(path==="/api/admin/notifications"&&request.method==="POST"){
-   let b={};try{b=await request.json()}catch{return json({error:"Invalid request body."},400)}
-   const title=String(b.title||"").trim().slice(0,120),body=String(b.body||"").trim().slice(0,1000),kind=["announcement","offer","update"].includes(b.kind)?b.kind:"announcement";
-   if(!title||!body)return json({error:"A title and message are required."},400);
-   let recipients=[];
-   if(b.target==="all"){const r=await db.prepare("SELECT id FROM users WHERE json_extract(data_json,'$.deleted') IS NOT 1 AND json_extract(data_json,'$.suspended') IS NOT 1").all();recipients=(r.results||[]).map(x=>Number(x.id));}
-   else if(Array.isArray(b.user_ids))recipients=[...new Set(b.user_ids.map(Number).filter(x=>Number.isInteger(x)&&x>0))].slice(0,500);
-   if(!recipients.length)return json({error:"No eligible recipients selected."},400);
-   const now=Date.now();for(let i=0;i<recipients.length;i+=50){const batch=recipients.slice(i,i+50).map(id=>db.prepare("INSERT INTO rm_notifications(user_id,title,body,kind,created_at,created_by) VALUES(?,?,?,?,?,?)").bind(id,title,body,kind,now,actor));await db.batch(batch);}
-   await audit(db,actor,"notification_send","notification",null,kind+" to "+recipients.length+" users");
-   const stub=env.ROOM_HUB.get(env.ROOM_HUB.idFromName("roomiematch-global"));for(const id of recipients){try{await stub.fetch("https://hub.internal/event",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({uid:id,event:{type:"admin_announcement",title,body,kind,at:now}})});}catch{}}
-   return json({ok:true,recipients:recipients.length});
-  }
   if(path==="/api/admin/reports"&&request.method==="POST"){
    let b={};try{b=await request.json()}catch{return json({error:"Invalid request body."},400)}
    if(!["open","resolved","dismissed"].includes(b.status))return json({error:"Choose open, resolved or dismissed."},400);
