@@ -952,3 +952,12 @@ body.rm-ready .pitch .logo{animation:rmRise .6s .14s var(--ease-out) backwards}
 
 /* Keep the theme switch off authentication screens. */
 body:has(.land) #theme{display:none!important;}
+
+
+/* Google OAuth and Cloudflare Turnstile authentication */
+.rm-turnstile{display:flex;justify-content:center;min-height:65px;margin:18px 0 12px;}
+.rm-google-btn{display:flex;justify-content:center;min-height:44px;margin:12px 0 18px;}
+#google-profile-wrap{margin-top:18px;}
+#google-profile-wrap[hidden]{display:none;}
+#google-profile{display:grid;gap:12px;margin-top:14px;}
+#google-profile .mu{margin-top:-7px;}

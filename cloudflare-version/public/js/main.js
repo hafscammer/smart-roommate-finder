@@ -8,6 +8,13 @@ const CURRENCIES = { PK:"PKR", GB:"GBP", CA:"CAD", US:"USD", IN:"INR", AE:"AED",
 const currency = () => CURRENCIES[$("#pf")?.elements.country?.value || me?.country || "PK"] || "USD";
 const money = n => { try { return new Intl.NumberFormat(undefined, { style:"currency", currency:currency(), maximumFractionDigits:0 }).format(Number(n)||0); } catch { return `${currency()} ${(Number(n)||0).toLocaleString()}`; } };
 window.rmMoney = money;
+
+let googleConfig=null,turnstileToken="",turnstileWidget=null,pendingGoogleCredential="";
+function loadAuthScript(src,ready){if(ready())return Promise.resolve();return new Promise((resolve,reject)=>{let script=document.querySelector('script[data-auth-src="'+src+'"]');if(!script){script=document.createElement("script");script.src=src;script.async=true;script.defer=true;script.dataset.authSrc=src;document.head.appendChild(script);}script.addEventListener("load",()=>ready()?resolve():reject(new Error("Authentication service did not initialize.")),{once:true});script.addEventListener("error",()=>reject(new Error("Could not load an authentication service. Check your connection.")),{once:true});});}
+function mountTurnstile(target="#turnstile-box"){const box=$(target);if(!box||!window.turnstile||!googleConfig?.turnstileSiteKey)return;if(turnstileWidget!==null){try{window.turnstile.remove(turnstileWidget);}catch(e){}turnstileWidget=null;}turnstileToken="";box.innerHTML="";turnstileWidget=window.turnstile.render(box,{sitekey:googleConfig.turnstileSiteKey,callback:t=>{turnstileToken=t;}, "expired-callback":()=>{turnstileToken="";}, "error-callback":()=>{turnstileToken="";}});}
+async function setupGoogleAuth(){try{googleConfig=await api("/auth/config");if(!googleConfig.googleClientId||!googleConfig.turnstileSiteKey)throw new Error("Google OAuth and Turnstile keys must be configured before sign-in can be used.");await Promise.all([loadAuthScript("https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit",()=>!!window.turnstile),loadAuthScript("https://accounts.google.com/gsi/client",()=>!!window.google?.accounts?.id)]);mountTurnstile();window.google.accounts.id.initialize({client_id:googleConfig.googleClientId,callback:result=>googleSignIn(result.credential)});window.google.accounts.id.renderButton($("#google-btn"),{type:"standard",theme:"outline",size:"large",shape:"pill",text:"continue_with",width:280});}catch(e){const err=$("#err");if(err)err.textContent=e.message;}}
+async function googleSignIn(credential,profile={}){const err=$("#google-profile-wrap")&&!$("#google-profile-wrap").hidden?$("#profile-err"):$("#err");if(!turnstileToken){if(err)err.textContent="Complete the security check before continuing.";return;}const challenge=turnstileToken;turnstileToken="";try{const result=await api("/auth/google","POST",{credential,turnstileToken:challenge,...profile});if(result.profileRequired){pendingGoogleCredential=credential;$("#google-profile-wrap").hidden=false;$("#google-btn").hidden=true;$("#turnstile-box").hidden=true;const pErr=$("#profile-err");if(pErr)pErr.textContent=result.error||"";mountTurnstile("#turnstile-profile");return;}pendingGoogleCredential="";setToken(result.token);me=result.user;if(me?.isAdmin){location.replace("/admin.html");return;}connect();await badges();to(me.done?"home":"profile");}catch(e){if(err)err.textContent=e.message;else toast(e.message,true);if(window.turnstile&&turnstileWidget!==null){try{window.turnstile.reset(turnstileWidget);}catch(x){}}}}
+const validPhoneInput=value=>{const phone=String(value||"").trim();if(!/^\+[1-9]\d{7,14}$/.test(phone))return false;const digits=phone.slice(1);return !/^([0-9])\1+$/.test(digits)&&!/^(?:0123456789|1234567890|9876543210)$/.test(digits.slice(-10));};
 const ST = { 3: "3 months", 6: "6 months", 12: "12+ months" }, STEPS = 4;
 const STARTERS = [["Night owl", "I'm a night owl who works late."], ["Early bird", "I'm an early riser and love mornings."], ["Tidy", "I keep the place very tidy."], ["Relaxed", "I'm relaxed about mess."], ["Hosts friends", "I love hosting friends and game nights."], ["Needs quiet", "I need a quiet home to study, it's a must."], ["Works from home", "I work from home."], ["No smokers", "Please no smokers."], ["Has a pet", "I have a cat."]];
 const SIDEBAR_KEY = "rm_sidebar_collapsed", THEME_KEY = "rm_theme", curTheme = () => (document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light");
@@ -40,16 +47,17 @@ async function badges() {
 }
 
 const views = {
-  auth() {
-    const su = mode === "signup", fg = mode === "forgot";
+  async auth() {
     app.innerHTML = `<div class="land"><section class="pitch"><div class="auth-visual" aria-hidden="true"><div class="auth-visual-caption"><span>ROOMMATES, REIMAGINED</span><b>Find your kind of home.</b></div></div><div class="logo">RoomieMatch</div><h1>Find a roommate you will actually get along with.</h1>
     <ul><li>Two-way AI scores: how well they fit you and how well you fit them</li><li>Tags and professions read from your own words</li><li>Commute distance, price checks and safety screening built in</li><li>Live chat with typing indicators, read receipts and smart replies</li></ul></section>
-    <section class="formside"><form id="af" class="auth"><h2>${fg ? "Reset your password" : su ? "Create your account" : "Welcome back"}</h2><p class="mu">${fg ? "Enter your email and we will send you a reset link." : su ? "It takes a minute. You can finish your profile next." : "Log in to see your matches."}</p>
-    ${su ? '<label>Full name<input name="name" autocomplete="name" required></label><label>Gender<select name="gender" required><option value="">Choose gender</option><option value="male">Male</option><option value="female">Female</option></select></label>' : ""}<label>Email<input name="email" type="email" autocomplete="email" required></label>
-    ${fg ? "" : `<label>Password<input name="password" type="password" autocomplete="${su ? "new-password" : "current-password"}" required></label>`}
-    <div class="err" id="err" role="alert"></div><button class="wide">${fg ? "Send reset link" : su ? "Sign up" : "Log in"}</button>
-    <p class="mu">${fg ? '<a href="#" data-act="mode" data-m="login">Back to log in</a>' : `${su ? "Already registered?" : "New here?"} <a href="#" data-act="mode" data-m="${su ? "login" : "signup"}">${su ? "Log in" : "Create an account"}</a>${su ? "" : ' · <a href="#" data-act="mode" data-m="forgot">Forgot password?</a>'}`}</p>
-    </form></section></div>`;
+    <section class="formside"><div class="auth"><h2>Welcome to RoomieMatch</h2><p class="mu">Sign in securely with your Google account to continue.</p>
+    <div id="turnstile-box" class="rm-turnstile"></div><div id="google-btn" class="rm-google-btn"></div>
+    <div id="google-profile-wrap" hidden><div class="divider"><span>One last step</span></div><h3>Complete your account</h3><p class="mu">A valid phone number is required. It stays private and will not appear on your public profile. Ownership will be verified later when WhatsApp verification is introduced.</p>
+      <form id="google-profile"><label>Mobile number<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+923001234567" pattern="\\+[1-9][0-9]{7,14}" maxlength="16" required></label><small class="mu">Include + and your country code. Example: +923001234567</small>
+      <label>Gender<select name="gender" required><option value="">Choose gender</option><option value="male">Male</option><option value="female">Female</option></select></label>
+      <div id="turnstile-profile" class="rm-turnstile"></div><div class="err" id="profile-err" role="alert"></div><button class="wide">Continue to RoomieMatch</button></form>
+    </div><div class="err" id="err" role="alert"></div><p class="mu">By continuing, you agree to use RoomieMatch responsibly.</p></div></section></div>`;
+    setupGoogleAuth();
   },
 
   async verify(token) {
@@ -113,7 +121,7 @@ const views = {
       <div class="profile-overview-footer"><span>${complete(me)}% profile completeness</span><span class="profile-complete-track"><i style="width:${complete(me)}%"></i></span></div>
     </section>
     <div id="profile-editor" hidden><p class="mu" id="stp"></p><div class="prog"><i id="pg"></i></div><form id="pf" class="wiz">
-    ${sec("About you", `<div class="photo"><div id="pp"></div><div><button type="button" class="g sm" data-act="photo">Upload photo</button> <button type="button" class="g sm" data-act="photo-rm">Remove</button><p class="mu"><small>Optional. JPG, PNG or WebP. We crop it to a square.</small></p><input type="file" id="pf-file" accept="image/jpeg,image/png,image/webp" hidden></div></div><div class="two"><label>Name<input name="name" required></label><label>Age<input name="age" type="number" min="18" max="99"></label></div><div class="two"><label>Gender<select name="gender" required><option value="">Choose gender</option><option value="male">Male</option><option value="female">Female</option></select></label></div><div class="two"><label>City<input name="city" required></label><label>Country<select name="country"><option value="PK">Pakistan · PKR</option><option value="GB">United Kingdom · GBP</option><option value="CA">Canada · CAD</option><option value="US">United States · USD</option><option value="IN">India · INR</option><option value="AE">United Arab Emirates · AED</option><option value="AU">Australia · AUD</option><option value="NZ">New Zealand · NZD</option><option value="DE">Germany · EUR</option><option value="FR">France · EUR</option><option value="SA">Saudi Arabia · SAR</option><option value="BD">Bangladesh · BDT</option><option value="NG">Nigeria · NGN</option><option value="ZA">South Africa · ZAR</option><option value="TR">Türkiye · TRY</option><option value="SG">Singapore · SGD</option></select></label></div><p class="mu"><small>Roommate suggestions are only shown within the same gender group.</small></p><label>I am</label>${seg("role", [["seeker", "Looking for a place"], ["host", "Offering a place"]])}`)}
+    ${sec("About you", `<div class="photo"><div id="pp"></div><div><button type="button" class="g sm" data-act="photo">Upload photo</button> <button type="button" class="g sm" data-act="photo-rm">Remove</button><p class="mu"><small>Optional. JPG, PNG or WebP. We crop it to a square.</small></p><input type="file" id="pf-file" accept="image/jpeg,image/png,image/webp" hidden></div></div><div class="two"><label>Name<input name="name" required></label><label>Age<input name="age" type="number" min="18" max="99"></label></div><label>Mobile number<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+923001234567" pattern="\+[1-9][0-9]{7,14}" maxlength="16" required></label><small class="mu">Use international format with + and country code. It stays private and is not verified yet.</small><div class="two"><label>Gender<select name="gender" required><option value="">Choose gender</option><option value="male">Male</option><option value="female">Female</option></select></label></div><div class="two"><label>City<input name="city" required></label><label>Country<select name="country"><option value="PK">Pakistan · PKR</option><option value="GB">United Kingdom · GBP</option><option value="CA">Canada · CAD</option><option value="US">United States · USD</option><option value="IN">India · INR</option><option value="AE">United Arab Emirates · AED</option><option value="AU">Australia · AUD</option><option value="NZ">New Zealand · NZD</option><option value="DE">Germany · EUR</option><option value="FR">France · EUR</option><option value="SA">Saudi Arabia · SAR</option><option value="BD">Bangladesh · BDT</option><option value="NG">Nigeria · NGN</option><option value="ZA">South Africa · ZAR</option><option value="TR">Türkiye · TRY</option><option value="SG">Singapore · SGD</option></select></label></div><p class="mu"><small>Roommate suggestions are only shown within the same gender group.</small></p><label>I am</label>${seg("role", [["seeker", "Looking for a place"], ["host", "Offering a place"]])}`)}
     ${sec("The place", `<label>Property type</label>${seg("type", Object.entries(TYPE))}<label>Bedrooms</label>${seg("beds", [[1, "1"], [2, "2"], [3, "3"], [4, "4+"]])}<div class="seg">${tog("furn", "Furnished")}</div><div class="two"><label>Area<select name="area" id="sel-area"></select></label><label>Study or work location<select name="anchor" id="sel-anchor"></select></label></div><p class="mu"><small>Used to rank people by commute distance.</small></p><div class="two"><label>Min budget (<span data-currency-label></span>/mo)<input name="min" type="number" min="0"></label><label>Max budget (<span data-currency-label></span>/mo)<input name="max" type="number" min="0"></label></div><div class="pricebox" id="pricebox" hidden></div><div class="two"><label>Move-in date<input name="movein" type="date"></label><div><label>Stay length</label>${seg("stay", [["3", "3 mo"], ["6", "6 mo"], ["12", "12+ mo"]])}</div></div>`)}
     ${sec("In your words", `<p class="mu">Describe yourself and the home you want. The AI reads it and fills in your lifestyle, habits and must-haves for you.</p>
       <textarea name="bio" rows="6" maxlength="500" placeholder="Example: I'm a student who studies late and loves quiet evenings. I keep the kitchen spotless, it's a must. No smokers please."></textarea>
@@ -125,7 +133,7 @@ const views = {
     ${sec("Review", `<div id="rv"></div><div class="note"><b>AI tags (up to 2):</b> <span id="pt"></span></div><div class="err" id="err" role="status"></div>`)}
     <div class="nav2"><button type="button" class="g" data-act="back">Back</button><div class="navr"><button type="button" data-act="next">Next</button><button id="sv" hidden>Save profile</button></div></div></form></div>
     <p class="profile-logout"><a href="#" data-act="out">Log out</a></p>`;
-    fill($("#pf"), { ...me, beds: Math.min(me.beds, 4), ...Object.fromEntries(TR.flatMap(t => [[t.k, snap(me[t.k])], ["w_" + t.k, snap(me.w[t.k])]])) }); show(); paintChips(); paintPhoto(); $("#sel-area").dataset.v = me.area || ""; $("#sel-anchor").dataset.v = me.anchor || ""; if ((me.bio || "").trim().length >= 8) extractNow(false);
+    fill($("#pf"), { ...me, beds: Math.min(me.beds, 4), ...Object.fromEntries(TR.flatMap(t => [[t.k, snap(me[t.k])], ["w_" + t.k, snap(me.w[t.k])]])) }); show(); paintChips(); paintPhoto(); $("#sel-area").dataset.v = me.area || ""; $("#sel-anchor").dataset.v = me.anchor || ""; if ((me.bio || "").trim().length >= 8) extractNow(false); if (!validPhoneInput(me.phone)) { $("#profile-editor").hidden = false; $(".profile-page-head")?.classList.add("editing"); toast("Add a valid mobile number to continue using RoomieMatch."); }
   },
 
   async "ai-lab"() {
@@ -229,7 +237,7 @@ function show() {
 function paintCurrencyLabels() { document.querySelectorAll("[data-currency-label]").forEach(x => x.textContent = CURRENCIES[$("#pf")?.elements.country?.value || me?.country || "PK"] || "USD"); }
 function read(f) {
   const d = new FormData(f), n = k => +d.get(k), m = { w: {} };
-  ["name", "gender", "city", "country", "bio", "role", "type", "movein", "stay", "profession", "area", "anchor"].forEach(k => (m[k] = d.get(k) || ""));
+  ["name", "gender", "phone", "city", "country", "bio", "role", "type", "movein", "stay", "profession", "area", "anchor"].forEach(k => (m[k] = d.get(k) || ""));
   m.age = n("age") || 22; ["min", "max", "beds"].forEach(k => (m[k] = n(k)));
   ["smoke", "pets", "wfh", "veg", "nosmoke", "nopets", "furn"].forEach(k => (m[k] = d.get(k) ? 1 : 0));
   TR.forEach(t => { m[t.k] = n(t.k) || 3; m.w[t.k] = n("w_" + t.k) || 3; }); return m;
@@ -416,16 +424,10 @@ document.addEventListener("change", async e => {
 document.addEventListener("submit", async e => {
   e.preventDefault(); const f = e.target, err = $("#err");
   try {
-    if (f.id === "af") {
-      const d = Object.fromEntries(new FormData(f));
-      if (mode === "forgot") { const r = await api("/auth/forgot", "POST", d); err.style.color = "var(--pr)"; err.innerHTML = "If that email has an account, a reset link is on its way." + (r.devLink ? ` <a href="${esc(r.devLink)}">Dev mode: open reset link</a>` : ""); return; }
-      const r = await api("/auth/" + mode, "POST", d); setToken(r.token); me = r.user;
-      if (me?.isAdmin) { location.replace("/admin.html"); return; }
-      devLink = r.devLink || ""; connect(); await badges(); return to(me.done ? "home" : "profile");
-    }
+    if (f.id === "google-profile") { const d=Object.fromEntries(new FormData(f)); await googleSignIn(pendingGoogleCredential,d); return; }
     if (f.id === "rm-interest-form") { const v=f.elements.interest.value.trim(); if(!v)return; if(userInterests.length>=12)return toast("You can add up to 12 interests.",true); if(userInterests.some(x=>x.toLowerCase()===v.toLowerCase()))return toast("That interest is already on your list.",true); await saveInterests([...userInterests,v]); f.reset(); return toast("Interest saved."); }
     if (f.id === "rf") { await api("/auth/reset", "POST", { token: f.dataset.token, password: f.elements.password.value }); toast("Password updated. Please log in."); setToken(null); disconnect(); me = null; mode = "login"; location.hash = ""; return go(); }
-    if (f.id === "pf") { if (step < STEPS - 1) { step++; return show(); } const body = read(f); if (photoNew !== undefined) body.photo = photoNew || ""; me = await api("/people/me", "PUT", body); photoNew = undefined; toast("Profile saved"); return to("profile"); }
+    if (f.id === "pf") { if (step < STEPS - 1) { step++; return show(); } const body = read(f); if (photoNew !== undefined) body.photo = photoNew || ""; me = { ...me, ...await api("/people/me", "PUT", body) }; photoNew = undefined; toast("Profile saved"); if (me.isAdmin) { location.replace("/admin.html"); return; } return to("profile"); }
     if (f.id === "mf") { const i = f.elements.text, t = f.dataset.to; const r = await api("/messages/" + t, "POST", { text: i.value }); i.value = ""; if (r.warning) toast(r.warning); await convoList(t); await thread(+t, true); }
     if (f.classList.contains("msg-edit-form")) { const t = f.dataset.to, mid = f.dataset.mid; const r = await api(`/messages/${t}/${mid}`, "PUT", { text: f.elements.text.value }); if (r.warning) toast(r.warning); await convoList(t); await thread(+t, true); toast("Message updated"); }
   } catch (x) { if (err) { err.style.color = ""; err.textContent = x.message; } if (f.matches?.(".auth, .wiz")) replay(f, "rm-shake"); toast(x.message, true); }
@@ -475,7 +477,8 @@ setTimeout(finishPreloader, 3500);
   if (token()) {
     try {
       me = await api("/auth/me");
-      if (me?.isAdmin) { location.replace("/admin.html"); return; }
+      if (me?.isAdmin && validPhoneInput(me.phone)) { location.replace("/admin.html"); return; }
+      if (!/^\+[1-9]\d{7,14}$/.test(String(me.phone||""))) location.hash = "#profile";
       await badges();
     } catch (e) { me = null; }
   }
