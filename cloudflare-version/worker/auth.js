@@ -14,7 +14,9 @@ export async function verifyToken(token,secret){try{const [h,p,s]=token.split(".
 export async function hashPassword(pw){const salt=crypto.getRandomValues(new Uint8Array(16));const key=await crypto.subtle.importKey("raw",enc.encode(pw),"PBKDF2",false,["deriveBits"]);const bits=await crypto.subtle.deriveBits({name:"PBKDF2",salt,iterations:100000,hash:"SHA-256"},key,256);return `pbkdf2$100000$${b64(salt)}$${b64(bits)}`;}
 export async function verifyPassword(pw,stored){if(String(stored).startsWith("pbkdf2$")){try{const [,it,salt,hash]=stored.split("$");const key=await crypto.subtle.importKey("raw",enc.encode(pw),"PBKDF2",false,["deriveBits"]);const bits=new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",salt:unb64(salt),iterations:Number(it),hash:"SHA-256"},key,256)),expected=unb64(hash);if(bits.length!==expected.length)return false;let diff=0;for(let i=0;i<bits.length;i++)diff|=bits[i]^expected[i];return diff===0;}catch{return false;}}if(/^\$2[aby]\$/.test(stored||"")){try{return await bcrypt.compare(pw,stored);}catch{return false;}}return false;}
 export function publicUser(row){const p=JSON.parse(row.data_json||"{}");if(p.gender==="woman")p.gender="female";else if(p.gender==="man")p.gender="male";if(!["male","female"].includes(p.gender))p.gender="";if(!["any","male","female"].includes(p.gender_preference))p.gender_preference="";p.country=p.country||"United States";if(!p.currency)p.currency=currencyForCountry(p.country);const countryCodes={"Pakistan":"PK","United Kingdom":"GB","Canada":"CA","United States":"US","India":"IN","United Arab Emirates":"AE","Australia":"AU","New Zealand":"NZ","Germany":"DE","France":"FR","Saudi Arabia":"SA","Bangladesh":"BD","Nigeria":"NG","South Africa":"ZA","Turkey":"TR","Türkiye":"TR","Singapore":"SG"};p.country=countryCodes[p.country]||p.country;p.currency=currencyForCountry(p.country);const {passHash,pass_hash,fails,lockUntil,lock_until,verifyHash,verifyExp,resetHash,resetExp,tv,email:privateEmail,saved,blocked,taste,swipes,...safe}=p;return {...safe,id:row.id,email:row.email,saved:saved||[],blocked:blocked||[]};}
-export function publicProfile(row){const p=publicUser(row);delete p.email;delete p.saved;delete p.blocked;return p;}
+const adminEmails=env=>String(env?.ADMIN_EMAILS||"").split(",").map(x=>x.trim().toLowerCase()).filter(Boolean);
+const roleUser=(row,env)=>({...publicUser(row),isAdmin:adminEmails(env).includes(String(row.email||"").toLowerCase())});
+export function publicProfile(row){const p=publicUser(row);delete p.email;delete p.saved;delete p.blocked;delete p.interests;return p;}
 export async function authenticate(request,env){const token=(request.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");const p=await verifyToken(token,env.JWT_SECRET);if(!p?.uid)return null;const row=await env.roomiematch_db.prepare("SELECT id,email,token_version,data_json FROM users WHERE id=?").bind(p.uid).first();if(!row||Number(row.token_version||0)!==Number(p.tv||0))return null;return row;}
 const pwOk=p=>p.length>=8&&/[a-z]/i.test(p)&&/\d/.test(p);
 let limitsReady=false;
@@ -23,9 +25,9 @@ export async function handleAuth(request,env,path){const db=env.roomiematch_db,m
  if(path==="/api/auth/login"&&method==="POST"){
   const email=String(body.email||"").trim().toLowerCase(),pw=String(body.password||"");if(!await rateLimit(db,request,`login:${email}`,15,900000))return json({error:"Too many attempts. Try again in a few minutes."},429);const u=await db.prepare("SELECT * FROM users WHERE email=?").bind(email).first();if(!u)return json({error:"Invalid email or password."},401);if(Number(u.lock_until||0)>Date.now())return json({error:"Too many failed attempts. Try again in a few minutes."},423);
   if(!await verifyPassword(pw,u.pass_hash)){const fails=Number(u.fails||0)+1,locked=fails>=5;await db.prepare("UPDATE users SET fails=?,lock_until=? WHERE id=?").bind(locked?0:fails,locked?Date.now()+600000:0,u.id).run();return json({error:"Invalid email or password."},401);}
-  await db.prepare("UPDATE users SET fails=0,lock_until=0 WHERE id=?").bind(u.id).run();const token=await signToken({uid:u.id,tv:Number(u.token_version||0)},env.JWT_SECRET);return json({token,user:publicUser(u)});
+  await db.prepare("UPDATE users SET fails=0,lock_until=0 WHERE id=?").bind(u.id).run();const token=await signToken({uid:u.id,tv:Number(u.token_version||0)},env.JWT_SECRET);return json({token,user:roleUser(u,env)});
  }
- if(path==="/api/auth/me"&&method==="GET"){const u=await authenticate(request,env);return u?json(publicUser(u)):json({error:"Please log in again."},401);}
+ if(path==="/api/auth/me"&&method==="GET"){const u=await authenticate(request,env);return u?json(roleUser(u,env)):json({error:"Please log in again."},401);}
  if(path==="/api/auth/signup"&&method==="POST"){
   const name=String(body.name||"").trim(),email=String(body.email||"").trim().toLowerCase(),pw=String(body.password||""),gender=String(body.gender||"");
   if(!await rateLimit(db,request,"signup",10,3600000))return json({error:"Too many sign-ups from this network. Try again later."},429);
@@ -38,7 +40,7 @@ export async function handleAuth(request,env,path){const db=env.roomiematch_db,m
   const pass=await hashPassword(pw),id=Number((await db.prepare("SELECT COALESCE(MAX(id),0)+1 AS id FROM users").first()).id);
   await db.prepare("INSERT INTO users(id,email,pass_hash,fails,lock_until,token_version,data_json) VALUES(?,?,?,0,0,0,?)").bind(id,email,pass,JSON.stringify(profile)).run();
   const mail=await deliverLink(env,request,email,"Verify your RoomieMatch email","verify",verifyTokenValue),row={id,email,data_json:JSON.stringify(profile),token_version:0},token=await signToken({uid:id,tv:0},env.JWT_SECRET);
-  return json({token,user:publicUser(row),...mail},201);
+  return json({token,user:roleUser(row,env),...mail},201);
  }
  if(path==="/api/auth/verify"&&method==="POST"){
   const hash=await sha256(String(body.token||"")),rows=await db.prepare("SELECT id,email,data_json,token_version FROM users").all();

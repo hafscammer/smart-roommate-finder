@@ -1,0 +1,31 @@
+name: Cloudflare build checks
+
+on:
+  pull_request:
+    paths:
+      - "cloudflare-version/**"
+      - ".github/workflows/cloudflare-checks.yml"
+  push:
+    branches: [main]
+    paths:
+      - "cloudflare-version/**"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cloudflare-version
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: cloudflare-version/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npm test

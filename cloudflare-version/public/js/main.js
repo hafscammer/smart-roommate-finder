@@ -27,12 +27,12 @@ const fill = (f, V) => [...f.elements].forEach(e => { if (!e.name) return; const
 const toast = (m, bad) => { const t = $("#toast"); t.textContent = m; t.style.background = bad ? "var(--bad)" : ""; t.style.color = bad ? "#fff" : ""; t.classList.add("show"); t.classList.toggle("is-bad", !!bad); replay(t, "rm-toast-pop"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 3000); };
 const to = t => (location.hash === "#" + t ? go() : (location.hash = t));
 const time = ts => new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-const route = () => { const [p, a] = (location.hash.slice(1) || "home").split("/"); if (p === "verify" || p === "reset") return [p, a]; return [me ? (views[p] && p !== "auth" ? p : "home") : "auth", a]; };
+const route = () => { const [raw, a] = (location.hash.slice(1) || "home").split("/"); if (raw === "verify" || raw === "reset") return [raw, a]; const p = raw === "ai-lab" && !me?.isAdmin ? "taste" : raw; return [me ? (views[p] && p !== "auth" ? p : "home") : "auth", a]; };
 
 function nav() {
   if (!me) { side.innerHTML = ""; return; }
-  const [p] = route(), L = [["home", "Home", "home"], ["discover", "Discover", "search"], ["requests", "Requests", "bell", B.req], ["chat", "Messages", "chat", B.msg], ["taste", "Test Lab", "flask-conical"], ["profile", "My profile", "user"]];
-  side.innerHTML = `<div class="topbar-inner"><a class="logo" href="#home">RoomieMatch</a><nav class="topnav" aria-label="Main navigation">${L.map(([h, l, i, n]) => `<a class="nl ${p === h || (h === "discover" && p === "u") ? "on" : ""}" href="#${h}" title="${esc(l)}" aria-label="${esc(l)}">${ic(i)}<span>${l}</span>${n ? `<em class="bd">${n}</em>` : ""}</a>`).join("")}</nav><div class="topbar-actions"><a class="top-upload" href="#profile">Edit profile</a><a class="top-user" href="#profile" title="My profile">${avatar(me, "sm")}<span>${esc(me.name.split(" ")[0])}</span></a></div></div>`;
+  const [p] = route(), L = [["home", "Home", "home"], ["discover", "Discover", "search"], ["requests", "Requests", "bell", B.req], ["chat", "Messages", "chat", B.msg], ["taste", "Test Lab", "flask-conical"], ["profile", "My profile", "user"]]; if (me.isAdmin) L.push(["admin", "Admin", "shield"]);
+  side.innerHTML = `<div class="topbar-inner"><a class="logo" href="#home">RoomieMatch</a><nav class="topnav" aria-label="Main navigation">${L.map(([h, l, i, n]) => `<a class="nl ${p === h || (h === "discover" && p === "u") ? "on" : ""}" href="${h === "admin" ? "/admin.html" : "#" + h}" title="${esc(l)}" aria-label="${esc(l)}">${ic(i)}<span>${l}</span>${n ? `<em class="bd">${n}</em>` : ""}</a>`).join("")}</nav><div class="topbar-actions"><a class="top-upload" href="#profile">Edit profile</a><a class="top-user" href="#profile" title="My profile">${avatar(me, "sm")}<span>${esc(me.name.split(" ")[0])}</span></a></div></div>`;
   paintSidebarToggle();
 }
 async function badges() {
@@ -146,10 +146,11 @@ const views = {
   },
 
   async taste() {
-    app.innerHTML = `<div class="lab-head"><div><h2>Test Lab</h2><p class="mu">Teach the AI what you like in a roommate. Say whether you could live with each made-up person. It learns your personal taste, picks the next profile it is least sure about, and reorders Discover for you.</p></div><a class="btn g" href="#ai-lab">Open AI Lab</a></div>
-    <div class="cols"><section class="pan" id="tl-card">${sk(1)}</section><section class="pan" id="tl-learn"><p class="mu">Loading...</p></section></div>`;
+    app.innerHTML = `<div class="lab-head"><div><h2>Test Lab</h2><p class="mu">Teach the AI what you like in a roommate. Say whether you could live with each made-up person. It learns your personal taste, picks the next profile it is least sure about, and reorders Discover for you.</p></div>${me.isAdmin ? '<a class="btn g" href="#ai-lab">Open AI Lab</a>' : ""}</div>
+    <div class="cols"><section class="pan" id="tl-card">${sk(1)}</section><section class="pan" id="tl-learn"><p class="mu">Loading...</p></section></div>
+    <section class="pan rm-interest-panel" id="rm-interest-panel"><h3 style="margin-top:0">Your roommate interests</h3><p class="mu">Add interests that describe your lifestyle and the kind of home you enjoy. These stay private to your account.</p><form id="rm-interest-form" class="row"><input name="interest" maxlength="32" placeholder="e.g. Gaming, cooking, hiking" aria-label="Add an interest"><button>Add interest</button></form><div id="rm-interest-tags" class="rm-interest-tags"></div><small class="mu" id="rm-interest-help">Up to 12 interests, 32 characters each.</small></section>`;
     try { paintLearn(await api("/taste/state")); } catch (e) { $("#tl-learn").innerHTML = `<p class="bad">${esc(e.message)}</p>`; $("#tl-card").innerHTML = ""; return; }
-    await tasteLoad();
+    await tasteLoad(); await loadInterests();
   },
 
   async requests() {
@@ -168,7 +169,10 @@ const views = {
   },
 };
 
-let tasteEx = null;
+let tasteEx = null, userInterests = [];
+async function loadInterests(){const box=$("#rm-interest-tags");if(!box)return;try{const r=await api("/taste/interests");userInterests=r.interests||[];paintInterests();}catch(e){$("#rm-interest-help").textContent=e.message;}}
+function paintInterests(){const box=$("#rm-interest-tags");if(!box)return;box.innerHTML=userInterests.map((x,i)=>'<span class="rm-interest-tag">'+esc(x)+' <button type="button" data-act="interest-remove" data-id="'+i+'" aria-label="Remove interest">×</button></span>').join("")||'<span class="mu">No interests added yet.</span>';}
+async function saveInterests(next){const r=await api("/taste/interests","PUT",{interests:next});userInterests=r.interests||[];paintInterests();}
 async function tasteLoad() {
   const box = $("#tl-card"); if (!box) return;
   try {
@@ -378,6 +382,7 @@ document.addEventListener("click", async e => {
     if (a === "delete-msg") { if (!confirm("Delete this message for everyone?")) return; await api(`/messages/${route()[1]}/${id}`, "DELETE"); await convoList(route()[1]); await thread(+route()[1], true); toast("Message deleted"); return; }
     if (a === "tl") { b.disabled = true; const r = await api("/taste/answer", "POST", { example: tasteEx, answer: b.dataset.a === "1" }); me.taste_n = r.n; paintLearn(r); toast(r.agreed ? "The AI had guessed that." : "That surprised the AI. It learned from it."); return tasteLoad(); }
     if (a === "tl-reset") { await api("/taste/reset", "POST"); me.taste_n = 0; toast("Taste Lab reset"); return go(); }
+    if (a === "interest-remove") { const next=[...userInterests]; next.splice(Number(id),1); await saveInterests(next); return; }
     if (a === "photo") return $("#pf-file").click();
     if (a === "photo-rm") { photoNew = null; return paintPhoto(); }
     if (a === "starter") { const t = $("#pf").elements.bio; t.value = (t.value.trim() + " " + b.dataset.t).trim().slice(0, 500); return extractNow(); }
@@ -416,6 +421,7 @@ document.addEventListener("submit", async e => {
       if (mode === "forgot") { const r = await api("/auth/forgot", "POST", d); err.style.color = "var(--pr)"; err.innerHTML = "If that email has an account, a reset link is on its way." + (r.devLink ? ` <a href="${esc(r.devLink)}">Dev mode: open reset link</a>` : ""); return; }
       const r = await api("/auth/" + mode, "POST", d); setToken(r.token); me = r.user; devLink = r.devLink || ""; connect(); await badges(); return to(me.done ? "home" : "profile");
     }
+    if (f.id === "rm-interest-form") { const v=f.elements.interest.value.trim(); if(!v)return; if(userInterests.length>=12)return toast("You can add up to 12 interests.",true); if(userInterests.some(x=>x.toLowerCase()===v.toLowerCase()))return toast("That interest is already on your list.",true); await saveInterests([...userInterests,v]); f.reset(); return toast("Interest saved."); }
     if (f.id === "rf") { await api("/auth/reset", "POST", { token: f.dataset.token, password: f.elements.password.value }); toast("Password updated. Please log in."); setToken(null); disconnect(); me = null; mode = "login"; location.hash = ""; return go(); }
     if (f.id === "pf") { if (step < STEPS - 1) { step++; return show(); } const body = read(f); if (photoNew !== undefined) body.photo = photoNew || ""; me = await api("/people/me", "PUT", body); photoNew = undefined; toast("Profile saved"); return to("profile"); }
     if (f.id === "mf") { const i = f.elements.text, t = f.dataset.to; const r = await api("/messages/" + t, "POST", { text: i.value }); i.value = ""; if (r.warning) toast(r.warning); await convoList(t); await thread(+t, true); }
