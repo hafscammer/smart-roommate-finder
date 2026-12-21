@@ -36,7 +36,7 @@ function clearResetFields(profile){for(const key of ["resetOtpHash","resetOtpExp
 async function requestPasswordReset(db,request,env,body){
  const email=String(body.email||"").trim().toLowerCase(),generic={success:true,message:"If an account exists for that email, a verification code will be sent."};
  const challenge=await verifyTurnstile(env,request,body.turnstileToken);if(!challenge.ok)return json({error:challenge.error},challenge.status);
- if(!email||email.length>254||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))return json(generic);
+ if(!email||email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return json(generic);
  if(!env.RESEND_API_KEY||!env.MAIL_FROM)return json({error:"Email recovery is temporarily unavailable. Please try again later."},503);
  const emailHash=await sha256(email);
  if(!await rateLimit(db,request,"password-reset-request:"+emailHash,3,3600000)||!await rateLimit(db,request,"password-reset-account:"+emailHash,3,3600000,true))return json(generic);
@@ -50,7 +50,7 @@ async function requestPasswordReset(db,request,env,body){
  return json(generic);
 }
 async function verifyPasswordResetCode(db,request,env,body){
- const email=String(body.email||"").trim().toLowerCase(),code=String(body.code||"").replace(/\\s/g,""),generic={error:"The verification code is invalid or expired."};
+ const email=String(body.email||"").trim().toLowerCase(),code=String(body.code||"").replace(/\s/g,""),generic={error:"The verification code is invalid or expired."};
  if(!email||email.length>254||!/^[0-9]{8}$/.test(code))return json(generic,400);
  const emailHash=await sha256(email);
  if(!await rateLimit(db,request,"password-reset-verify:"+emailHash,8,900000)||!await rateLimit(db,request,"password-reset-verify-account:"+emailHash,12,900000,true))return json(generic,429);
