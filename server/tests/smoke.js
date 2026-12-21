@@ -156,7 +156,7 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCA
     eq(x.flags.pets, 1); eq(x.traits.noise, 1); eq(x.importance.noise, 5);
     eq((await ai.extract("I'm a quiet person who loves cooking")).profession, "", "descriptors are not jobs");
   });
-  await t("Taste Lab (needs the AI service): ask, answer, learn, reset", async () => {
+  await t("Test Lab interests are private, editable and validated", async () => {\n    const saved = await call("taste", "PUT", "/interests", { token: tk, body: { interests: ["Gaming", "Cooking", " gaming ", "Hiking", "x"] } });\n    eq(saved.code, 200); eq(saved.body.interests.length, 3); eq(saved.body.interests[0], "Gaming");\n    eq((await call("taste", "GET", "/interests", { token: tk })).body.interests.join(","), "Gaming,Cooking,Hiking");\n    eq((await call("taste", "PUT", "/interests", { token: tk, body: { interests: "not-an-array" } })).code, 400);\n  });\n  await t("Taste Lab (needs the AI service): ask, answer, learn, reset", async () => {
     const n = await call("taste", "POST", "/next", { token: tk });
     if (st.engine !== "python") return eq(n.code, 503, "friendly error when the AI service is offline");
     eq(n.code, 200); ok(n.body.example.id < 0 && n.body.example.name, "made-up profile"); let last;
@@ -194,7 +194,7 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCA
   });
   await t("admin retraining endpoint is protected and talks to the AI service", async () => {
     eq((await call("admin", "POST", "/retrain", { token: tk })).code, 403);
-    cfg.adminEmails = ["t@x.com"]; const r = await call("admin", "POST", "/retrain", { token: tk });
+    cfg.adminEmails = ["t@x.com"];\n    const overview = await call("admin", "GET", "/overview", { token: tk }); eq(overview.code, 200); ok(overview.body.users >= 6);\n    const users = await call("admin", "GET", "/users", { token: tk }); eq(users.code, 200); ok(users.body.some(u => u.email === "t@x.com"));\n    eq((await call("admin", "GET", "/reports", { token: tk })).code, 200);\n    const r = await call("admin", "POST", "/retrain", { token: tk });
     if (st.engine === "python" && cfg.aiAdminToken) eq(r.code, 202); else eq(r.code, 502, "AI service offline or token unset");
   });
   await t("S3 photo storage adapter", async () => {
