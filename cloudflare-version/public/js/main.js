@@ -47,7 +47,7 @@ async function badges() {
 
 const views = {
   async auth() {
-    app.innerHTML = \`<div class="land"><section class="pitch"><div class="auth-visual" aria-hidden="true"><div class="auth-visual-caption"><span>ROOMMATES, REIMAGINED</span><b>Find your kind of home.</b></div></div><div class="logo">RoomieMatch</div><h1>Find a roommate you will actually get along with.</h1>
+    app.innerHTML = `<div class="land"><section class="pitch"><div class="auth-visual" aria-hidden="true"><div class="auth-visual-caption"><span>ROOMMATES, REIMAGINED</span><b>Find your kind of home.</b></div></div><div class="logo">RoomieMatch</div><h1>Find a roommate you will actually get along with.</h1>
     <ul><li>Two-way AI scores: how well they fit you and how well you fit them</li><li>Tags and professions read from your own words</li><li>Commute distance, price checks and safety screening built in</li><li>Live chat with typing indicators, read receipts and smart replies</li></ul></section>
     <section class="formside"><div class="auth"><h2>Welcome to RoomieMatch</h2><p class="mu">Sign in securely with your Google account to continue.</p>
     <div id="turnstile-box" class="rm-turnstile"></div><div id="google-btn" class="rm-google-btn"></div>
@@ -55,7 +55,7 @@ const views = {
       <form id="google-profile"><label>Mobile number<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+923001234567" pattern="\\+[1-9][0-9]{7,14}" maxlength="16" required></label><small class="mu">Include + and your country code. Example: +923001234567</small>
       <label>Gender<select name="gender" required><option value="">Choose gender</option><option value="male">Male</option><option value="female">Female</option></select></label>
       <div id="turnstile-profile" class="rm-turnstile"></div><div class="err" id="profile-err" role="alert"></div><button class="wide">Continue to RoomieMatch</button></form>
-    </div><div class="err" id="err" role="alert"></div><p class="mu">By continuing, you agree to use RoomieMatch responsibly.</p></div></section></div>\`;
+    </div><div class="err" id="err" role="alert"></div><p class="mu">By continuing, you agree to use RoomieMatch responsibly.</p></div></section></div>`;
     setupGoogleAuth();
   },
 
