@@ -172,3 +172,9 @@ The AI Lab reads `client/data/ai-evaluation.json` and presents the offline bench
 - The conversation view uses responsive glass surfaces, refined bubbles, clearer timestamps, and touch-visible message actions.
 
 Message edit and delete requests require a verified account and an accepted connection.
+
+## Licensing and commercial distribution
+
+RoomieMatch is currently distributed under the Apache License 2.0. Read the root [LICENSE](LICENSE) and [LICENSING.md](LICENSING.md) before copying, modifying, or redistributing the project. The licensing notes explain the existing Apache-2.0 permissions and obligations; they do not replace the license.
+
+Historical project changes are summarized in [CHANGELOG.md](CHANGELOG.md). Review third-party dependency and asset licenses separately before preparing a commercial release.
