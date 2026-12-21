@@ -6,7 +6,7 @@ on:
       - "cloudflare-version/**"
       - ".github/workflows/cloudflare-check.yml"
   push:
-    branches: [main]
+    branches: ['**']
     paths:
       - "cloudflare-version/**"
       - ".github/workflows/cloudflare-check.yml"
