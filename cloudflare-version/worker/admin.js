@@ -18,6 +18,8 @@ export async function handleAdmin(request,env,path,user){
  if(!admins.has(actor))return json({error:"Admins only."},403);
  if(!path.startsWith("/api/admin/"))return json({error:"Not found."},404);
  try{
+  await ensureAudit(db);
+  await db.prepare("DELETE FROM reports WHERE CAST(json_extract(data_json,'$.at') AS INTEGER) < ?").bind(Date.now()-180*86400000).run();
   if(path==="/api/admin/overview"&&request.method==="GET"){
    const exclude=" AND json_extract(data_json,'$.deleted') IS NOT 1"+(admins.size?" AND lower(email) NOT IN ("+[...admins].map(()=>"?").join(",")+")":""),bind=[...admins];
    const [u,v,p,s,r,m,q]=await Promise.all([
