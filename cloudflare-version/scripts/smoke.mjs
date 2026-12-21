@@ -46,7 +46,7 @@ assert.deepEqual(await nonAllowlistedAdmin.json(),{error:'Email or password is i
 assert.equal(deniedDbCalls.length,0);
 const adminPasswordHash=await hashPassword('AdminFixture123!');
 const adminLoginRow={id:47,email:'admin@example.test',pass_hash:adminPasswordHash,token_version:0,data_json:JSON.stringify({name:'Admin Fixture'})};
-const adminLoginEnv={JWT_SECRET:authEnv.JWT_SECRET,ADMIN_EMAILS:' Admin@Example.Test ',roomiematch_db:{prepare:(sql)=>({bind:(...args)=>({
+const adminLoginEnv={JWT_SECRET:authEnv.JWT_SECRET,ADMIN_EMAILS:' Admin@Example.Test ',roomiematch_db:{prepare:(sql)=>({run:async()=>({success:true}),bind:(...args)=>({
  first:async()=>sql.includes('SELECT count,reset_at')?null:adminLoginRow,
  run:async()=>({success:true})
 })})}};
