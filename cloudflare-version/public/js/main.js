@@ -50,7 +50,7 @@ async function badges() {
 const views = {
   async auth() {
     app.innerHTML = `<div class="land"><section class="pitch"><div class="auth-visual" aria-hidden="true"><div class="auth-visual-caption"><span>ROOMMATES, REIMAGINED</span><b>Find your kind of home.</b></div></div><div class="logo">RoomieMatch</div><h1>Find a roommate you will actually get along with.</h1>
-    <ul><li>Two-way AI scores: how well they fit you and how well you fit them</li><li>Tags and professions read from your own words</li><li>Commute distance, price checks and safety screening built in</li><li>Live chat with typing indicators, read receipts and smart replies</li></ul></section>
+    <ul><li>Lifestyle-based roommate compatibility estimates</li><li>Optional profile insights from your own words</li><li>Area-distance estimates and indicative rent ranges</li><li>Live chat with typing indicators, read receipts and smart replies</li></ul></section>
     <section class='formside'><div class='auth'><h2>Welcome to RoomieMatch</h2><p class='mu'>Sign in securely with your Google account.</p>
      <div id='turnstile-box' class='rm-turnstile'></div><div id='google-btn' class='rm-google-btn'></div>
      <div class='auth-google-note'>Your Google account is used to create and access your RoomieMatch account.</div><div id="google-profile-wrap" hidden><div class="divider"><span>One last step</span></div><h3>Complete your account</h3><p class="mu">A valid phone number is required. It stays private and will not appear on your public profile. Ownership will be verified later when WhatsApp verification is introduced.</p>
@@ -318,7 +318,7 @@ function banner() {
   b.innerHTML = me && !me.verified ? `<div class="note vb"><span><b>Verify your email</b> to send requests and messages. We sent a link to ${esc(me.email || "your inbox")}.${devLink ? ` <a href="${esc(devLink)}">Dev mode: verify now</a>` : ""}</span><button class="g sm" data-act="resend">Resend email</button></div>` : "";
 }
 
-const reducedMotion = () => false;
+const reducedMotion = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 // Slow in, slow out: numbers ease up to their value instead of snapping.
 const easeInOut = t => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 function countUp(el, target, ms = 900) {
