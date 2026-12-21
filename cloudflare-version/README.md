@@ -1,6 +1,6 @@
 > **Authentication update (Cloudflare Worker):** Google OAuth + Cloudflare Turnstile now replace email/password signup and login. A unique E.164 phone number is mandatory, but phone ownership is not verified yet. SMS/WhatsApp OTP is intentionally deferred. Configure `GOOGLE_CLIENT_ID`, `TURNSTILE_SITE_KEY`, and `TURNSTILE_SECRET_KEY` Worker secrets using [the setup guide](docs/google-oauth-turnstile-setup.md) before deploying.
 
-# RoomieMatch — Cloudflare conversion (v3.2.0-cf.2)
+# RoomieMatch — Cloudflare conversion (v3.3.0-cf.0)
 
 This is a separate Cloudflare Workers + D1 conversion. It does not modify the original Express/Python project. It incorporates the v3.1 AI Lab source plus the supplied `roomiematch-feedback-fix.zip` backend patch and `roomiematch-fix-only.zip` frontend patch.
 
