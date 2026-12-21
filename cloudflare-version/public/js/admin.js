@@ -117,7 +117,8 @@ async function boot() {
   }
   $("#identity-email").textContent = currentUser.email || "Administrator";
   $("#identity-avatar").textContent = (currentUser.name || currentUser.email || "A").trim().charAt(0).toUpperCase();
-  $("#logout").addEventListener("click", () => {
+  $("#logout").addEventListener("click", async () => {
+    try { await api("/auth/logout", "POST"); } catch {}
     setToken(null);
     location.href = "/";
   });
