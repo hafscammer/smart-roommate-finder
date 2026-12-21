@@ -81,7 +81,7 @@ export async function handleAuth(request,env,path){const db=env.roomiematch_db,m
  if(path==="/api/auth/config"&&method==="GET")return json({googleClientId:env.GOOGLE_CLIENT_ID||"",turnstileSiteKey:env.TURNSTILE_SITE_KEY||""});
  if(path==="/api/auth/password-signup"&&method==="POST"){
   const email=String(body.email||"").trim().toLowerCase(),password=String(body.password||"");
-  if(!email||email.length>254||!/^[^\s@]+@[^\\s@]+\.[^\\s@]+$/.test(email))return json({error:"Enter a valid email address."},400);
+  if(!email||email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return json({error:"Enter a valid email address."},400);
   if(!pwOk(password))return json({error:"Use a passphrase of at least 15 characters (maximum 128)."},400);
   const challenge=await verifyTurnstile(env,request,body.turnstileToken);if(!challenge.ok)return json({error:challenge.error},challenge.status);
   const emailBucket=await sha256(email);
