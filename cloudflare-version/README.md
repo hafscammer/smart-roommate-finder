@@ -29,7 +29,7 @@ This is a separate Cloudflare Workers + D1 conversion. It does not modify the or
 
 ## Deliberate limitations
 
-- Google OAuth and Turnstile configuration are required. Email/password login, signup, reset, and email verification are disabled in the Cloudflare Worker.
+- Google OAuth and Turnstile configuration are required. Email/password login, signup, password reset and outbound email verification are disabled. Google sign-in requires a Google-verified email address.
 - The Worker cannot train Python models itself. The optional admin retraining endpoint only works when a separate Python AI service and its service/admin tokens are configured.
 - This Cloudflare conversion has not undergone an independent penetration test or legal review. It includes Google-only authentication, Turnstile, secure session cookies, origin checks, CSP/HSTS/security headers, D1-backed API rate limits, public listing field minimisation, account suspension/deletion, report moderation and audit logging. Configure Cloudflare edge protections and monitoring, complete the legal operator placeholders, test all user flows, and obtain local legal review before public use. Email delivery is not required by the current Google-only authentication flow.
 - Durable Objects and D1 have finite free quotas. Stay within Cloudflare's current free allowances; do not enable paid billing unless you explicitly choose to.
