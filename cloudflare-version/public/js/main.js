@@ -136,7 +136,7 @@ const views = {
       <div class="q"><b>Dealbreakers</b><div class="seg">${tog("nosmoke", "No smokers")}${tog("nopets", "No pets")}</div></div></details>`)}
     ${sec("Review", `<div id="rv"></div><div class="note"><b>AI tags (up to 2):</b> <span id="pt"></span></div><div class="rm-consent"><label><input type="checkbox" name="termsAccepted" required> I accept the <a href="/terms.html" target="_blank" rel="noopener">Terms &amp; Conditions</a> and <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</label><label><input type="checkbox" name="publicListing"> Publish my listing card publicly. Visitors can see only offering/seeking, my price range and city. Full profile details require sign-in.</label></div><div class="err" id="err" role="status"></div>`)}
     <div class="nav2"><button type="button" class="g" data-act="back">Back</button><div class="navr"><button type="button" data-act="next">Next</button><button id="sv" hidden>Save profile</button></div></div></form></div>
-    <p class="profile-logout"><a href="#" data-act="out">Log out</a></p>`;
+    <p class="profile-logout"><button type="button" class="g" data-act="delete-account">Delete account and personal data</button> · <a href="#" data-act="out">Log out</a></p>`;
     fill($("#pf"), { ...me,termsAccepted:me.termsVersion===TERMS_VERSION,publicListing:me.publicListing===true,beds:Math.min(me.beds,4),...Object.fromEntries(TR.flatMap(t=>[[t.k,snap(me[t.k])],["w_"+t.k,snap(me.w[t.k])]])) }); show(); paintChips(); paintPhoto(); $("#sel-area").dataset.v = me.area || ""; $("#sel-anchor").dataset.v = me.anchor || ""; if ((me.bio || "").trim().length >= 8) extractNow(false); if (!validPhoneInput(me.phone)) { $("#profile-editor").hidden = false; $(".profile-page-head")?.classList.add("editing"); toast("Add a valid mobile number to continue using RoomieMatch."); }
   },
 
@@ -382,14 +382,16 @@ function go() {
 }
 
 addEventListener("hashchange", go);
+document.addEventListener("keydown",e=>{if(e.key!=="Enter"&&e.key!==" ")return;const card=e.target.closest?.(".rm-public-card[data-go]");if(card){e.preventDefault();location.hash="#"+card.dataset.go;}});
 document.addEventListener("change", e => { if (e.target?.name === "country") { paintCurrencyLabels(); priceNow(); } });
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-act]");
   if (!b) { const c = e.target.closest("[data-go]"); if (c) location.hash = c.dataset.go; return; }
   const a = b.dataset.act, id = b.dataset.id;
   try {
+    if(a==="cookie-dismiss"){try{localStorage.setItem("rm_cookie_notice_v1","1");}catch{}const n=$("#cookie-notice");if(n)n.hidden=true;return;}
     if (a === "edit-profile") { const editor = $("#profile-editor"); if (editor) { editor.hidden = false; b.closest(".profile-page-head")?.classList.add("editing"); editor.scrollIntoView({ behavior: "smooth", block: "start" }); } return; }
-     if(a==="public-login"){location.hash="#auth";return;}
+     if(a==="public-login"){e.preventDefault();location.hash="#auth";return;}
     if (a === "mode") { e.preventDefault(); mode = b.dataset.m || (mode === "login" ? "signup" : "login"); return go(); }
     if(a==="delete-account"){if(!confirm("Permanently delete your RoomieMatch account, profile, requests, messages and saved data? This cannot be undone."))return;if(!confirm("Final confirmation: delete this account and its personal data?"))return;await api("/people/me","DELETE");try{await api("/auth/logout","POST");}catch{}setToken(null);disconnect();me=null;B={req:0,msg:0};location.hash="";toast("Your account data has been deleted.");return go();}
     if (a === "out") { e.preventDefault(); try { await api("/auth/logout", "POST"); } catch {} setToken(null); disconnect(); me = null; B = { req: 0, msg: 0 }; location.hash = ""; return go(); }
@@ -457,6 +459,7 @@ onEvent(async e => { // live events from the WebSocket
   if (e.type === "accepted" || e.type === "declined") { toast(e.type === "accepted" ? `${e.by.name} accepted your request. You can message them now.` : `${e.by.name} declined your request.`); badges(); if (p === "requests" || (p === "u" && +a === e.by.id)) go(); }
 });
 paintTheme(); paintSidebarToggle();
+try{if(localStorage.getItem("rm_cookie_notice_v1")!=="1"&&$("#cookie-notice"))$("#cookie-notice").hidden=false;}catch{}
 setInterval(() => { if (me) badges(); }, 10000);
 const preStart = performance.now();
 let preloaderDone = false;
