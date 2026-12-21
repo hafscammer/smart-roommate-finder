@@ -10,6 +10,7 @@ async function ensureAudit(db){
 }
 async function audit(db,actor,action,type,id,detail=""){
  await ensureAudit(db);
+ await db.prepare("DELETE FROM admin_audit WHERE created_at < ?").bind(Date.now()-180*86400000).run();
  await db.prepare("INSERT INTO admin_audit(actor_email,action,target_type,target_id,detail,created_at) VALUES(?,?,?,?,?,?)").bind(actor,action,type,id,String(detail).slice(0,500),Date.now()).run();
 }
 export async function handleAdmin(request,env,path,user){
@@ -57,7 +58,7 @@ export async function handleAdmin(request,env,path,user){
    await audit(db,actor,"report_"+body.status,"report",id,data.resolution);
    return json({ok:true,id,status:data.status});
   }
-  const userMatch=path.match(/^\/api\/admin\/users\/(\d+)\/(suspend|restore)$/);
+  const userMatch=path.match(/^\/api\/admin\/users\/(\d+)\/(suspend|restore|hide-listing|show-listing)$/);
   if(userMatch&&request.method==="POST"){
    const id=Number(userMatch[1]),action=userMatch[2],row=await db.prepare("SELECT id,email,data_json FROM users WHERE id=?").bind(id).first();
    if(!row||admins.has(String(row.email||"").toLowerCase()))return json({error:"Member account not found."},404);
@@ -66,10 +67,12 @@ export async function handleAdmin(request,env,path,user){
    if(action==="suspend"){
     let body={};try{body=await request.json();}catch{}
     p.suspended=true;p.suspensionReason=String(body.reason||"Policy review").trim().slice(0,300);p.suspendedAt=Date.now();p.suspendedBy=actor;
-   }else{delete p.suspended;delete p.suspensionReason;delete p.suspendedAt;delete p.suspendedBy;}
+   }else if(action==="restore"){delete p.suspended;delete p.suspensionReason;delete p.suspendedAt;delete p.suspendedBy;}
+   else if(action==="hide-listing"){p.publicListing=false;}
+   else{if(p.termsVersion!=="2026-12-21")return json({error:"The member must accept the current Terms before their listing can be published."},409);p.publicListing=true;}
    await db.prepare("UPDATE users SET data_json=?,token_version=COALESCE(token_version,0)+1 WHERE id=?").bind(JSON.stringify(p),id).run();
    await audit(db,actor,action,"user",id,action==="suspend"?p.suspensionReason:"");
-   return json({ok:true,id,suspended:action==="suspend"});
+   return json({ok:true,id,suspended:p.suspended===true,publicListing:p.publicListing===true});
   }
   const deleteMatch=path.match(/^\/api\/admin\/users\/(\d+)$/);
   if(deleteMatch&&request.method==="DELETE"){
