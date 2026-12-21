@@ -7,7 +7,7 @@ import {forCity} from "./places.js";
 import {aiStatus} from "./ai.js";
 export {RoomHub} from "./hub.js";
 const maskPhone=value=>{const n=String(value||"");return n.length>8?n.slice(0,6)+"•".repeat(Math.max(3,n.length-8))+n.slice(-2):n?"••••":"";};
-const validPhone=value=>/^\\+[1-9]\\d{7,14}$/.test(String(value||"").trim());
+const validPhone=value=>/^\+[1-9]\d{7,14}$/.test(String(value||"").trim());
 const security={"X-Content-Type-Options":"nosniff","Referrer-Policy":"same-origin","X-Frame-Options":"DENY","Permissions-Policy":"camera=(), microphone=(), geolocation=()"};
 function withHeaders(response){const h=new Headers(response.headers);for(const [k,v] of Object.entries(security))h.set(k,v);return new Response(response.body,{status:response.status,statusText:response.statusText,headers:h});}
 async function retrainPython(env){
