@@ -2,7 +2,7 @@
 const fs = require("fs");
 const cfg = require("./config");
 const file = cfg.dbFile;
-const db = { users: [], requests: [], messages: [], reports: [], nextId: 100 };
+const db = { users: [], requests: [], messages: [], reports: [], nextId: 1 };
 let adapter = null;
 
 // Remove only accounts created in the reserved demo.test namespace, plus their dependent activity.
