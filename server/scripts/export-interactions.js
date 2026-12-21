@@ -3,7 +3,7 @@
 const fs = require("fs"), path = require("path"), { db, pub } = require("../db");
 const u = i => db.users.find(x => x.id === i);
 const rows = db.requests
-  .filter(q => ["accepted", "declined"].includes(q.status) && !q.resolveAt && u(q.from) && u(q.to)) // skip demo auto-replies
+  .filter(q => ["accepted", "declined"].includes(q.status) && u(q.from) && u(q.to))
   .map(q => ({ me: pub(u(q.to)), other: pub(u(q.from)), label: q.status === "accepted" ? 1 : 0 }));
 const out = path.join(__dirname, "..", "..", "ai-service", "data", "interactions.json");
 fs.mkdirSync(path.dirname(out), { recursive: true });
