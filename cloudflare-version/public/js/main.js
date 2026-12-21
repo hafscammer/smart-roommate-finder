@@ -44,7 +44,7 @@ function nav() {
   paintSidebarToggle();
 }
 async function badges() {
-  try { const [r, m, s] = await Promise.all([api("/requests"), api("/messages/unread"), api("/ai/status")]); AIS = s; B.req = r.incoming.filter(q => q.status === "pending").length; B.msg = m.n; nav(); } catch (e) {}
+  try { const [r, m, s, n] = await Promise.all([api("/requests"), api("/messages/unread"), api("/ai/status"), api("/notifications")]); AIS = s; B.req = r.incoming.filter(q => q.status === "pending").length; B.msg = m.n; nav(); for (const item of (n.items||[]).filter(x=>!x.read_at).reverse()) { toast(`${item.title}: ${item.body}`); await api(`/notifications/${item.id}/read`, "POST", {}); } } catch (e) {}
 }
 
 const views = {
@@ -456,7 +456,7 @@ onEvent(async e => { // live events from the WebSocket
   if (e.type === "typing" && p === "chat" && +a === e.from) { const ty = $("#ty"); if (ty) { ty.hidden = false; clearTimeout(typingT); typingT = setTimeout(() => (ty.hidden = true), 3000); } }
   if (e.type === "read" && p === "chat" && +a === e.by) thread(+a, true);
   if ((e.type === "message_updated" || e.type === "message_deleted") && p === "chat" && (+a === e.message.from || +a === e.message.to)) { await convoList(a); await thread(+a, true); }
-  if (e.type === "request") { toast(`${e.from.name} sent you a connection request`); badges(); if (p === "requests") go(); }
+  if (e.type === "admin_announcement") { badges(); }\n   if (e.type === "request") { toast(`${e.from.name} sent you a connection request`); badges(); if (p === "requests") go(); }
   if (e.type === "accepted" || e.type === "declined") { toast(e.type === "accepted" ? `${e.by.name} accepted your request. You can message them now.` : `${e.by.name} declined your request.`); badges(); if (p === "requests" || (p === "u" && +a === e.by.id)) go(); }
 });
 paintTheme(); paintSidebarToggle();
