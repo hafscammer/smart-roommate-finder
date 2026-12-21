@@ -19,7 +19,7 @@ export async function handleAdmin(request,env,path,user){
  if(!path.startsWith("/api/admin/"))return json({error:"Not found."},404);
  try{
   if(path==="/api/admin/overview"&&request.method==="GET"){
-   const exclude=admins.size?" AND lower(email) NOT IN ("+[...admins].map(()=>"?").join(",")+")":"",bind=[...admins];
+   const exclude=" AND json_extract(data_json,'$.deleted') IS NOT 1"+(admins.size?" AND lower(email) NOT IN ("+[...admins].map(()=>"?").join(",")+")":""),bind=[...admins];
    const [u,v,p,s,r,m,q]=await Promise.all([
     db.prepare("SELECT COUNT(*) n FROM users WHERE 1=1"+exclude).bind(...bind).first(),
     db.prepare("SELECT COUNT(*) n FROM users WHERE json_extract(data_json,'$.verified')=1"+exclude).bind(...bind).first(),
@@ -70,7 +70,7 @@ export async function handleAdmin(request,env,path,user){
    }else if(action==="restore"){delete p.suspended;delete p.suspensionReason;delete p.suspendedAt;delete p.suspendedBy;}
    else if(action==="hide-listing"){p.publicListing=false;}
    else{if(p.termsVersion!=="2026-12-21")return json({error:"The member must accept the current Terms before their listing can be published."},409);p.publicListing=true;}
-   await db.prepare("UPDATE users SET data_json=?,token_version=COALESCE(token_version,0)+1 WHERE id=?").bind(JSON.stringify(p),id).run();
+   if(action==="suspend"||action==="restore")await db.prepare("UPDATE users SET data_json=?,token_version=COALESCE(token_version,0)+1 WHERE id=?").bind(JSON.stringify(p),id).run();else await db.prepare("UPDATE users SET data_json=? WHERE id=?").bind(JSON.stringify(p),id).run();
    await audit(db,actor,action,"user",id,action==="suspend"?p.suspensionReason:"");
    return json({ok:true,id,suspended:p.suspended===true,publicListing:p.publicListing===true});
   }
