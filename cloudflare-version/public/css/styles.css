@@ -1,4 +1,4 @@
-:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#E5E8CE;--card:#F6F8EA;--tx:#789575;--mu:#789575;--hd:#4d6b50;--pr:#4d6b50;--ac:#b8892d;--bd:#cfd6b3;--bad:#b4472f;--on:#F6F8EA;--warn:#8a5a00;--badge:#3f5a73}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#E5E8CE;--card:#F6F8EA;--tx:#405843;--mu:#405843;--hd:#4d6b50;--pr:#4d6b50;--ac:#b8892d;--bd:#cfd6b3;--bad:#b4472f;--on:#F6F8EA;--warn:#8a5a00;--badge:#3f5a73}
 /* The sage palette is the only automatic theme. A dark theme stays available by adding data-theme="dark" to <html>. */
 :root[data-theme="dark"]{--bg:#16201a;--card:#1d2a21;--tx:#a9c0a6;--mu:#a9c0a6;--hd:#cfe0cc;--pr:#8fb08f;--ac:#d2a94a;--bd:#2c3d31;--bad:#ff8a5c;--on:#16201a;--warn:#d2a94a;--badge:#5b7f9f}
 *{box-sizing:border-box}
