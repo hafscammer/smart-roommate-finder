@@ -1,1 +1,36 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#706fe8"><title>RoomieMatch · Admin</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/css/styles.css"><link rel="stylesheet" href="/css/admin.css"></head><body><div class="rm-admin-shell"><header class="rm-admin-top"><a class="logo" href="/">RoomieMatch</a><div><span class="pill">Admin workspace</span><a class="g btn" href="/">Back to app</a></div></header><main id="admin-app"><section class="pan">Checking administrator access…</section></main></div><div id="toast" role="status"></div><script type="module" src="/js/admin.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#E5E8CE"><title>RoomieMatch · Control Center</title>
+  <link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/css/admin.css">
+</head>
+<body class="rm-admin-body">
+  <div class="admin-layout">
+    <aside class="admin-sidebar">
+      <div class="admin-brand"><span class="brand-mark">R</span><span>RoomieMatch<small>CONTROL CENTER</small></span></div>
+      <div class="sidebar-label">WORKSPACE</div>
+      <nav class="admin-nav" aria-label="Admin sections">
+        <a href="#overview" data-tab="overview" class="active"><span>◫</span>Overview</a>
+        <a href="#users" data-tab="users"><span>♙</span>User directory</a>
+        <a href="#reports" data-tab="reports"><span>⚑</span>Reports</a>
+        <a href="#ai-lab" data-tab="ai-lab"><span>✧</span>AI Lab</a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="admin-access"><span class="access-dot"></span><span><b>Administrator access</b><small>Privileged workspace</small></span></div>
+        <button id="logout" class="logout-button" type="button"><span>↪</span> Sign out</button>
+      </div>
+    </aside>
+    <main class="admin-main">
+      <header class="admin-topbar">
+        <div><div class="breadcrumb">ROOMIEMATCH <span>/</span> ADMINISTRATION</div><div class="topbar-title" id="section-name">Overview</div></div>
+        <div class="admin-identity"><span class="identity-avatar" id="identity-avatar">A</span><span><b id="identity-email">Administrator</b><small>Platform administrator</small></span></div>
+      </header>
+      <section class="admin-content" id="admin-app" aria-live="polite"><div class="loading-panel">Verifying administrator access…</div></section>
+      <footer class="admin-footer">RoomieMatch · Administration <span>Secure control center</span></footer>
+    </main>
+  </div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/js/admin.js"></script>
+</body>
+</html>
