@@ -146,7 +146,7 @@ const views = {
   },
 
   async taste() {
-    app.innerHTML = `<div class="lab-head"><div><h2>Test Lab</h2><p class="mu">Teach the AI what you like in a roommate. Say whether you could live with each made-up person. It learns your personal taste, picks the next profile it is least sure about, and reorders Discover for you.</p></div><a class="btn g" href="#ai-lab">Open AI Lab</a></div>
+    app.innerHTML = `<div class="lab-head"><div><h2>Test Lab</h2><p class="mu">Teach the AI what you like in a roommate. Say whether you could live with each made-up person. It learns your personal taste, picks the next profile it is least sure about, and reorders Discover for you.</p></div>${me.isAdmin ? '<a class="btn g" href="#ai-lab">Open AI Lab</a>' : ""}</div>
     <div class="cols"><section class="pan" id="tl-card">${sk(1)}</section><section class="pan" id="tl-learn"><p class="mu">Loading...</p></section></div>\n    <section class="pan rm-interest-panel" id="rm-interest-panel"><h3 style="margin-top:0">Your roommate interests</h3><p class="mu">Add interests that describe your lifestyle and the kind of home you enjoy. These stay private to your account.</p><form id="rm-interest-form" class="row"><input name="interest" maxlength="32" placeholder="e.g. Gaming, cooking, hiking" aria-label="Add an interest"><button>Add interest</button></form><div id="rm-interest-tags" class="rm-interest-tags"></div><small class="mu" id="rm-interest-help">Up to 12 interests, 32 characters each.</small></section>`;
     try { paintLearn(await api("/taste/state")); } catch (e) { $("#tl-learn").innerHTML = `<p class="bad">${esc(e.message)}</p>`; $("#tl-card").innerHTML = ""; return; }
     await tasteLoad();
