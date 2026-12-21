@@ -94,7 +94,7 @@ export async function handleAuth(request,env,path){const db=env.roomiematch_db,m
   const token=await signToken({uid:u.id,tv:Number(u.token_version||0)},env.JWT_SECRET);
   return sessionJson({user:roleUser(u,env)},token);
  }
- if(path==="/api/auth/logout"&&method==="POST")return json({success:true},200,{"Set-Cookie":"__Host-rm_session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax"});
+ if(path==="/api/auth/logout"&&method==="POST"){const session=await authenticate(request,env);if(session)await db.prepare("UPDATE users SET token_version=COALESCE(token_version,0)+1 WHERE id=?").bind(session.id).run();return json({success:true},200,{"Set-Cookie":"__Host-rm_session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax"});}
  if(path==="/api/auth/me"&&method==="GET"){const u=await authenticate(request,env);return u?json(roleUser(u,env)):json({error:"Please log in again."},401);}
  if(["/api/auth/login","/api/auth/signup","/api/auth/forgot","/api/auth/reset","/api/auth/verify","/api/auth/resend","/api/auth/admin-login","/api/auth/admin-password"].includes(path)&&method==="POST")return json({error:"Email/password authentication has been replaced by Google sign-in."},410);
 
