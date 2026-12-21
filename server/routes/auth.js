@@ -51,7 +51,7 @@ r.post("/forgot", wrap(async (req, res) => { // always answers the same so it ca
   const email = String(req.body.email || "").trim().toLowerCase();
   if (!limit("forgot:" + ip(req) + email, 5, 3600e3)) return bad(res, 429, "Too many requests. Try again later.");
   const u = db.users.find(x => x.email === email); let extra = {};
-  if (u && u.id >= 100) { const t = newToken(u, "reset", 3600e3), link = `${cfg.appUrl}/#reset/${t}`; extra = await mailer.send({ to: u.email, subject: "Reset your RoomieMatch password", link, text: `Reset your password: ${link}\n(The link expires in 1 hour. If you did not ask for this, ignore this email.)` }); }
+  if (u) { const t = newToken(u, "reset", 3600e3), link = `${cfg.appUrl}/#reset/${t}`; extra = await mailer.send({ to: u.email, subject: "Reset your RoomieMatch password", link, text: `Reset your password: ${link}\n(The link expires in 1 hour. If you did not ask for this, ignore this email.)` }); }
   res.json({ ok: true, ...extra });
 }));
 r.post("/reset", (req, res) => {
