@@ -38,6 +38,24 @@ const invalidInterest=await handleTaste(new Request('https://test.local/api/tast
 assert.equal(invalidInterest.status,400);
 const authRow={id:47,email:'admin@example.test',token_version:0,data_json:JSON.stringify({name:'Admin Fixture'})};
 const authEnv={JWT_SECRET:'unit-test-secret-at-least-32-characters',ADMIN_EMAILS:'admin@example.test',roomiematch_db:{prepare:()=>({bind:()=>({first:async()=>authRow})})}};
+const deniedDbCalls=[];
+const deniedAdminEnv={...authEnv,roomiematch_db:{prepare:(sql)=>{deniedDbCalls.push(sql);throw new Error("D1 must not be queried for a non-allowlisted admin email");}}};
+const nonAllowlistedAdmin=await handleAuth(new Request('https://test.local/api/auth/admin-login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'not-admin@example.test',password:'AnyPassword123!'})}),deniedAdminEnv,'/api/auth/admin-login');
+assert.equal(nonAllowlistedAdmin.status,401);
+assert.deepEqual(await nonAllowlistedAdmin.json(),{error:'Email or password is incorrect.'});
+assert.equal(deniedDbCalls.length,0);
+const adminPasswordHash=await hashPassword('AdminFixture123!');
+const adminLoginRow={id:47,email:'admin@example.test',pass_hash:adminPasswordHash,token_version:0,data_json:JSON.stringify({name:'Admin Fixture'})};
+const adminLoginEnv={JWT_SECRET:authEnv.JWT_SECRET,ADMIN_EMAILS:' Admin@Example.Test ',roomiematch_db:{prepare:(sql)=>({bind:(...args)=>({
+ first:async()=>sql.includes('SELECT count,reset_at')?null:adminLoginRow,
+ run:async()=>({success:true})
+})})}};
+const badAdminPassword=await handleAuth(new Request('https://test.local/api/auth/admin-login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'admin@example.test',password:'WrongPassword123!'})}),adminLoginEnv,'/api/auth/admin-login');
+assert.equal(badAdminPassword.status,401);
+assert.deepEqual(await badAdminPassword.json(),{error:'Email or password is incorrect.'});
+const goodAdminPassword=await handleAuth(new Request('https://test.local/api/auth/admin-login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:' ADMIN@example.test ',password:'AdminFixture123!'})}),adminLoginEnv,'/api/auth/admin-login');
+assert.equal(goodAdminPassword.status,200);
+assert.equal((await goodAdminPassword.json()).user.isAdmin,true);
 const adminJwt=await signToken({uid:47,tv:0},authEnv.JWT_SECRET);
 const adminMe=await handleAuth(new Request('https://test.local/api/auth/me',{headers:{Authorization:'Bearer '+adminJwt}}),authEnv,'/api/auth/me');
 assert.equal((await adminMe.json()).isAdmin,true);

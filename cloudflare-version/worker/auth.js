@@ -27,6 +27,17 @@ async function verifyGoogleCredential(env,credential){if(!env.GOOGLE_CLIENT_ID)r
 function initialProfile(name,gender,phone,googleSub){return {name,age:22,city:"",country:"PK",currency:"PKR",gender,gender_preference:"any",area:"",anchor:"",min:30000,max:80000,min_usd:107,max_usd:286,sleep:3,clean:3,guests:3,noise:3,smoke:0,pets:0,nosmoke:0,nopets:0,role:"seeker",type:"room",beds:1,furn:0,bio:"",profession:"",photo:"",w:{sleep:3,clean:3,guests:2,noise:2},saved:[],blocked:[],movein:"",stay:"6",done:0,verified:1,phone,phoneVerified:false,googleSub,createdAt:new Date().toISOString()};}
 export async function handleAuth(request,env,path){const db=env.roomiematch_db,method=request.method;let body={};if(method==="POST"){try{body=await request.json();}catch{return json({error:"Invalid request body."},400);}}
  if(path==="/api/auth/config"&&method==="GET")return json({googleClientId:env.GOOGLE_CLIENT_ID||"",turnstileSiteKey:env.TURNSTILE_SITE_KEY||""});
+ if(path==="/api/auth/admin-login"&&method==="POST"){
+  const email=String(body.email||"").trim().toLowerCase(),password=String(body.password||"");
+  // Check the server-controlled allowlist before looking up an account or verifying a password.
+  // Unknown emails receive the same generic response as incorrect passwords.
+  if(!email||!adminEmails(env).includes(email))return json({error:"Email or password is incorrect."},401);
+  if(!await rateLimit(db,request,"admin-password-login",10,900000))return json({error:"Email or password is incorrect."},401);
+  const u=await db.prepare("SELECT id,email,pass_hash,token_version,data_json FROM users WHERE lower(email)=? LIMIT 1").bind(email).first();
+  if(!u||!u.pass_hash||!password||!await verifyPassword(password,u.pass_hash))return json({error:"Email or password is incorrect."},401);
+  const token=await signToken({uid:u.id,tv:Number(u.token_version||0)},env.JWT_SECRET);
+  return json({token,user:roleUser(u,env)});
+ }
  if(path==="/api/auth/google"&&method==="POST"){
   if(!await rateLimit(db,request,"google-auth",20,900000))return json({error:"Too many sign-in attempts. Please wait and try again."},429);
   const challenge=await verifyTurnstile(env,request,body.turnstileToken);if(!challenge.ok)return json({error:challenge.error},challenge.status);
