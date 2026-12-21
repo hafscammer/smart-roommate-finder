@@ -49,7 +49,7 @@ const views = {
     ${fg ? "" : `<label>Password<input name="password" type="password" autocomplete="${su ? "new-password" : "current-password"}" required></label>`}
     <div class="err" id="err" role="alert"></div><button class="wide">${fg ? "Send reset link" : su ? "Sign up" : "Log in"}</button>
     <p class="mu">${fg ? '<a href="#" data-act="mode" data-m="login">Back to log in</a>' : `${su ? "Already registered?" : "New here?"} <a href="#" data-act="mode" data-m="${su ? "login" : "signup"}">${su ? "Log in" : "Create an account"}</a>${su ? "" : ' · <a href="#" data-act="mode" data-m="forgot">Forgot password?</a>'}`}</p>
-    ${mode === "login" ? '<div class="note"><small>Demo account: ayesha@demo.test / Demo1234!</small></div>' : ""}</form></section></div>`;
+    </form></section></div>`;
   },
 
   async verify(token) {
