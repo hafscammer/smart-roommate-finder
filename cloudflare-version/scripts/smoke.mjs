@@ -46,26 +46,26 @@ const invalidInterest=await handleTaste(new Request('https://test.local/api/tast
 assert.equal(invalidInterest.status,400);
 const authRow={id:47,email:'admin@example.test',token_version:0,data_json:JSON.stringify({name:'Admin Fixture'})};
 const authEnv={JWT_SECRET:'unit-test-secret-at-least-32-characters',ADMIN_EMAILS:'admin@example.test',roomiematch_db:{prepare:()=>({bind:()=>({first:async()=>authRow})})}};
-const deniedDbCalls=[];
-const deniedAdminEnv={...authEnv,TURNSTILE_SECRET_KEY:'turnstile-test',roomiematch_db:{prepare:(sql)=>{deniedDbCalls.push(sql);return {run:async()=>({success:true}),bind:()=>({first:async()=>null,run:async()=>({success:true})})};}}};
-const originalFetch=globalThis.fetch;
-globalThis.fetch=async()=>Response.json({success:true});
-const nonAllowlistedAdmin=await handleAuth(new Request('https://test.local/api/auth/password-login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'not-admin@example.test',password:'AnyPassphraseForFixture!',turnstileToken:'valid'})}),deniedAdminEnv,'/api/auth/password-login');
-assert.equal(nonAllowlistedAdmin.status,401);
-assert.deepEqual(await nonAllowlistedAdmin.json(),{error:'Email or password is incorrect.'});
-assert.ok(deniedDbCalls.some(sql=>sql.includes('SELECT id,email,pass_hash')));
-const adminPasswordHash=await hashPassword('AdminFixture123!');
-const adminLoginRow={id:47,email:'admin@example.test',pass_hash:adminPasswordHash,token_version:0,data_json:JSON.stringify({name:'Admin Fixture'})};
-const adminLoginEnv={JWT_SECRET:authEnv.JWT_SECRET,ADMIN_EMAILS:' Admin@Example.Test ',TURNSTILE_SECRET_KEY:'turnstile-test',roomiematch_db:{prepare:(sql)=>({
- run:async()=>({success:true}),
- bind:(...args)=>({first:async()=>sql.includes('SELECT count,reset_at')?null:adminLoginRow,run:async()=>({success:true})})
-})}};
-const badAdminPassword=await handleAuth(new Request('https://test.local/api/auth/password-login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'admin@example.test',password:'WrongPassword123!',turnstileToken:'valid'})}),adminLoginEnv,'/api/auth/password-login');
-assert.equal(badAdminPassword.status,401);
-assert.deepEqual(await badAdminPassword.json(),{error:'Email or password is incorrect.'});
-const goodAdminPassword=await handleAuth(new Request('https://test.local/api/auth/password-login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:' ADMIN@example.test ',password:'AdminFixture123!',turnstileToken:'valid'})}),adminLoginEnv,'/api/auth/password-login');
-assert.equal(goodAdminPassword.status,200);
-const goodAdminBody=await goodAdminPassword.json();assert.equal(goodAdminBody.user.isAdmin,true);assert.equal('token' in goodAdminBody,false);assert.ok(goodAdminPassword.headers.get('set-cookie').includes('__Host-rm_session='));
+const legacyAuthPaths=[
+ "/api/auth/password-signup",
+ "/api/auth/password-login",
+ "/api/auth/password-reset/request",
+ "/api/auth/password-reset/verify",
+ "/api/auth/password-reset/complete",
+ "/api/auth/login",
+ "/api/auth/signup",
+ "/api/auth/forgot",
+ "/api/auth/reset",
+ "/api/auth/verify",
+ "/api/auth/resend",
+ "/api/auth/admin-login",
+ "/api/auth/admin-password"
+];
+for(const path of legacyAuthPaths){
+ const disabled=await handleAuth(new Request("https://test.local"+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:"admin@example.test",password:"AnyPassphraseForFixture!"})}),authEnv,path);
+ assert.equal(disabled.status,410,`Expected legacy auth endpoint ${path} to be disabled`);
+ assert.deepEqual(await disabled.json(),{error:"Google sign-in is required. Email and password authentication is disabled."});
+}
 const adminJwt=await signToken({uid:47,tv:0},authEnv.JWT_SECRET);
 const adminMe=await handleAuth(new Request('https://test.local/api/auth/me',{headers:{cookie:'__Host-rm_session='+adminJwt}}),authEnv,'/api/auth/me');
 assert.equal((await adminMe.json()).isAdmin,true);
@@ -76,28 +76,5 @@ const nextBody=await nextResponse.json();assert.ok(nextBody.example.id<0);assert
 const answerResponse=await handleTaste(new Request('https://test.local/api/taste/answer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({example:nextBody.example,answer:true})}),tasteEnv,'/api/taste/answer',tasteRow);
 assert.equal((await answerResponse.json()).n,1);
 
-let capturedOtp="";
-const otpUser={id:81,email:"reset@example.test",token_version:0,data_json:JSON.stringify({name:"Reset Fixture",googleSub:"existing-google-sub"})};
-const otpDb={prepare:(sql)=>({bind:(...args)=>({
- first:async()=>sql.includes("SELECT count,reset_at")?null:sql.includes("WHERE lower(email)=?")?otpUser:sql.includes("WHERE id=?")?otpUser:null,
- run:async()=>{if(sql.startsWith("UPDATE users SET data_json=?"))otpUser.data_json=args[0];if(sql.startsWith("UPDATE users SET pass_hash=?")){otpUser.pass_hash=args[0];otpUser.token_version=Number(otpUser.token_version||0)+1;otpUser.data_json=args[1];}return {success:true};}
-})})};
-const otpEnv={...authEnv,TURNSTILE_SECRET_KEY:"turnstile-test",MAIL_FROM:"RoomieMatch <security@example.test>",RESEND_API_KEY:"re_test_key",roomiematch_db:otpDb};
-globalThis.fetch=async(url,options={})=>{
- if(String(url).includes("challenges.cloudflare.com"))return Response.json({success:true});
- if(String(url).includes("api.resend.com")){const payload=JSON.parse(options.body);const match=payload.text.match(/code is ([0-9]{8})/);capturedOtp=match?.[1]||"";return Response.json({id:"email-test-id"});}
- throw new Error("Unexpected external request in OTP smoke test");
-};
-const otpRequest=await handleAuth(new Request("https://test.local/api/auth/password-reset/request",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:"reset@example.test",turnstileToken:"valid"})}),otpEnv,"/api/auth/password-reset/request");
-assert.equal(otpRequest.status,200);assert.equal((await otpRequest.json()).success,true);assert.match(capturedOtp,/^[0-9]{8}$/);
-const otpVerify=await handleAuth(new Request("https://test.local/api/auth/password-reset/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:"reset@example.test",code:capturedOtp})}),otpEnv,"/api/auth/password-reset/verify");
-assert.equal(otpVerify.status,200);const otpVerified=await otpVerify.json();assert.ok(otpVerified.resetToken);
-const otpReplay=await handleAuth(new Request("https://test.local/api/auth/password-reset/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:"reset@example.test",code:capturedOtp})}),otpEnv,"/api/auth/password-reset/verify");
-assert.equal(otpReplay.status,400);
-const completeReset=await handleAuth(new Request("https://test.local/api/auth/password-reset/complete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({resetToken:otpVerified.resetToken,password:"NewRoomieMatchPassphrase!2026"})}),otpEnv,"/api/auth/password-reset/complete");
-assert.equal(completeReset.status,200);assert.equal(await verifyPassword("NewRoomieMatchPassphrase!2026",otpUser.pass_hash),true);assert.equal(otpUser.token_version,1);
-const replayReset=await handleAuth(new Request("https://test.local/api/auth/password-reset/complete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({resetToken:otpVerified.resetToken,password:"AnotherRoomieMatchPassphrase!2026"})}),otpEnv,"/api/auth/password-reset/complete");
-assert.equal(replayReset.status,401);
 
-globalThis.fetch=originalFetch;
 console.log('RoomieMatch Cloudflare smoke tests passed.');
