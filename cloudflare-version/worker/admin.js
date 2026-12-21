@@ -117,7 +117,7 @@ export async function handleAdmin(request,env,path,user){
    const title=String(b.title||"").trim().slice(0,120),body=String(b.body||"").trim().slice(0,1000),kind=["announcement","offer","update"].includes(b.kind)?b.kind:"announcement";
    if(!title||!body)return json({error:"A title and message are required."},400);
    let recipients=[];
-   if(b.target==="all"){const r=await db.prepare("SELECT id FROM users WHERE json_extract(data_json,'$.deleted') IS NOT 1").all();recipients=(r.results||[]).map(x=>Number(x.id));}
+   if(b.target==="all"){const r=await db.prepare("SELECT id FROM users WHERE json_extract(data_json,'$.deleted') IS NOT 1 AND json_extract(data_json,'$.suspended') IS NOT 1").all();recipients=(r.results||[]).map(x=>Number(x.id));}
    else if(Array.isArray(b.user_ids))recipients=[...new Set(b.user_ids.map(Number).filter(x=>Number.isInteger(x)&&x>0))].slice(0,500);
    if(!recipients.length)return json({error:"No eligible recipients selected."},400);
    const now=Date.now();for(let i=0;i<recipients.length;i+=50){const batch=recipients.slice(i,i+50).map(id=>db.prepare("INSERT INTO rm_notifications(user_id,title,body,kind,created_at,created_by) VALUES(?,?,?,?,?,?)").bind(id,title,body,kind,now,actor));await db.batch(batch);}
