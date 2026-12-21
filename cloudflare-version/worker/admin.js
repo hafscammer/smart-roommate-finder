@@ -12,6 +12,7 @@ async function ensureTables(db){
   db.prepare("CREATE TABLE IF NOT EXISTS rm_notifications (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'announcement', created_at INTEGER NOT NULL, read_at INTEGER, created_by TEXT NOT NULL)")
  ]);
  await db.prepare("CREATE INDEX IF NOT EXISTS idx_rm_notifications_user ON rm_notifications(user_id,created_at DESC)").run();
+ await db.prepare("CREATE INDEX IF NOT EXISTS idx_admin_audit_created_at ON admin_audit(created_at DESC)").run();
  await db.prepare("DELETE FROM admin_audit WHERE created_at < ?").bind(Date.now()-30*86400000).run();
  schemaReady=true;
 }
