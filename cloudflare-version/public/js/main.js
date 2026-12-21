@@ -433,25 +433,25 @@ document.addEventListener("submit", async e => {
   try {
     if (f.id === "google-profile") { const d=Object.fromEntries(new FormData(f)); await googleSignIn(pendingGoogleCredential,d); return; }
     if (f.id === "manual-login-form") {
-      const button=f.querySelector("button[type=submit]");button.disabled=true;button.textContent="Signing in…";
+      const button=f.querySelector('button[type="submit"], button:not([type="button"])');if(!button){const message="Sign-in form is incomplete. Please refresh the page and try again.";const target=$("#manual-login-error");if(target)target.textContent=message;else toast(message,true);return;}button.disabled=true;button.textContent="Signing in…";
       const challenge=turnstileToken;turnstileToken="";try{const result=await api("/auth/password-login","POST",{email:f.elements.email.value.trim(),password:f.elements.password.value,turnstileToken:challenge});setToken('session');me=result.user;if(me?.isAdmin){location.replace("/admin.html");return;}connect();await badges();if(!validPhoneInput(me.phone))to("profile");else to(me.done?"home":"profile");}
       catch(error){$("#manual-login-error").textContent=error.message;button.disabled=false;button.textContent="Sign in";if(window.turnstile&&turnstileWidget!==null){try{window.turnstile.reset(turnstileWidget);}catch(e){}}}
       return;
     }
     if(f.id==="reset-request-form"){
-       const button=f.querySelector("button");button.disabled=true;button.textContent="Sending code…";
+       const button=f.querySelector('button[type="submit"], button:not([type="button"])');if(!button){$("#reset-error").textContent="Password reset form is incomplete. Please refresh and try again.";return;}button.disabled=true;button.textContent="Sending code…";
        try{const challenge=turnstileToken;turnstileToken="";const email=f.elements.email.value.trim();await api("/auth/password-reset/request","POST",{email,turnstileToken:challenge});button.disabled=false;button.textContent="Send verification code";$("#reset-verify-form").elements.email.value=email;$("#reset-verify-form").elements.code.value="";$("#reset-verify-form").querySelector("button").disabled=false;$("#reset-verify-form").querySelector("button").textContent="Verify code";f.hidden=true;$("#reset-verify-form").hidden=false;$("#reset-error").textContent="If an account exists for that email, a verification code has been sent. Check your inbox and spam folder.";}
        catch(x){$("#reset-error").textContent=x.message||"Could not send a verification code.";button.disabled=false;button.textContent="Send verification code";if(window.turnstile&&turnstileWidget!==null){try{window.turnstile.reset(turnstileWidget);}catch(e){}}}return;
      }
      if(f.id==="reset-verify-form"){
-       const button=f.querySelector("button");button.disabled=true;button.textContent="Verifying…";
+       const button=f.querySelector('button[type="submit"], button:not([type="button"])');if(!button){const target=f.querySelector(".err");if(target)target.textContent="Verification form is incomplete. Please refresh and try again.";return;}button.disabled=true;button.textContent="Verifying…";
        try{const result=await api("/auth/password-reset/verify","POST",{email:f.elements.email.value,code:f.elements.code.value});button.disabled=false;button.textContent="Verify code";f.hidden=true;$("#reset-password-form").hidden=false;$("#reset-password-form").elements.resetToken.value=result.resetToken;}
        catch(x){f.querySelector(".err").textContent=x.message||"The code could not be verified.";button.disabled=false;button.textContent="Verify code";}return;
      }
      if(f.id==="reset-password-form"){
        const password=f.elements.password.value,confirmation=f.elements.confirmPassword.value;
        if(password!==confirmation){f.querySelector(".err").textContent="The passwords do not match.";return;}
-       const button=f.querySelector("button");button.disabled=true;button.textContent="Saving password…";
+       const button=f.querySelector('button[type="submit"], button:not([type="button"])');if(!button){const target=f.querySelector(".err");if(target)target.textContent="Password form is incomplete. Please refresh and try again.";return;}button.disabled=true;button.textContent="Saving password…";
        try{await api("/auth/password-reset/complete","POST",{resetToken:f.elements.resetToken.value,password});f.reset();setToken(null);me=null;disconnect();$("#reset-panel").hidden=true;$("#google-btn").hidden=false;$("#turnstile-box").hidden=false;$("#manual-login-form").hidden=false;$("#err").textContent="Password changed successfully. Please sign in with your new password.";mountTurnstile();}
        catch(x){f.querySelector(".err").textContent=x.message||"Could not change the password.";button.disabled=false;button.textContent="Save new password";}return;
      }
