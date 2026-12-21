@@ -77,7 +77,6 @@ const answerResponse=await handleTaste(new Request('https://test.local/api/taste
 assert.equal((await answerResponse.json()).n,1);
 globalThis.fetch=originalFetch;
 console.log('RoomieMatch Cloudflare smoke tests passed.');
-));assert.equal(await verifyPassword('FixturePassphraseForTests!',encoded),true);assert.equal(await verifyPassword('wrong',encoded),false);
 const legacy=await bcrypt.hash('FixturePass123!',4);assert.equal(await verifyPassword('FixturePass123!',legacy),true);
 const jwt=await signToken({uid:42,tv:0},'unit-test-secret-at-least-32-characters');assert.equal((await verifyToken(jwt,'unit-test-secret-at-least-32-characters')).uid,42);assert.equal(await verifyToken(jwt,'wrong-secret'),null);
 const safe=publicUser({id:42,email:'fixture@example.test',data_json:JSON.stringify({id:42,name:'Fixture User',passHash:'hidden',saved:[1],blocked:[2]})});assert.equal(safe.id,42);assert.equal(safe.email,'fixture@example.test');assert.equal('passHash' in safe,false);
