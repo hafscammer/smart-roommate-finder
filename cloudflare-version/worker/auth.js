@@ -87,7 +87,7 @@ export async function handleAuth(request,env,path){const db=env.roomiematch_db,m
   let u=await db.prepare("SELECT * FROM users WHERE lower(email)=?").bind(identity.email).first();
   let profile=u?JSON.parse(u.data_json||"{}"):null;
   const phone=String(body.phone||"").trim(),gender=String(body.gender||""),isAdminEmail=adminEmails(env).includes(identity.email);
-  if(!isAdminEmail&&(!profile||!validPhone(profile.phone)){
+  if(!isAdminEmail&&(!profile||!validPhone(profile.phone))){
    if(!phone||!validPhone(phone))return json({profileRequired:true,name:profile?.name||identity.name,email:identity.email,error:"Add a valid international phone number to continue."});
    if(!["male","female"].includes(gender))return json({profileRequired:true,name:profile?.name||identity.name,email:identity.email,error:"Choose your gender to continue."});
    const duplicate=await db.prepare("SELECT id FROM users WHERE json_extract(data_json,'$.phone')=? AND id<>? LIMIT 1").bind(phone,u?.id||0).first();
