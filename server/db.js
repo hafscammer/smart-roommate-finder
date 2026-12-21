@@ -14,6 +14,8 @@ function removeDemoAccounts() {
   db.requests = (db.requests || []).filter(q => !removed.has(Number(q.from)) && !removed.has(Number(q.to)));
   db.messages = (db.messages || []).filter(m => !removed.has(Number(m.from)) && !removed.has(Number(m.to)));
   db.reports = (db.reports || []).filter(r => !removed.has(Number(r.by)) && !removed.has(Number(r.target)));
+  const maxId = [...db.users, ...db.requests, ...db.messages, ...db.reports].reduce((max, row) => Math.max(max, Number(row.id) || 0), 0);
+  db.nextId = Math.max(Number(db.nextId) || 1, maxId + 1);
   db.users.forEach(u => {
     u.saved = (u.saved || []).filter(id => !removed.has(Number(id)));
     u.blocked = (u.blocked || []).filter(id => !removed.has(Number(id)));
