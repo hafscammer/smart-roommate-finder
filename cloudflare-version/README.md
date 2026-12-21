@@ -14,11 +14,13 @@ This is a separate Cloudflare Workers + D1 conversion. It does not modify the or
 - Profile photo validation; new photo data URLs are stored in the user's D1 `data_json` (300 KB limit). Existing `/photos/*` files are served from `public/photos`.
 - Basic rule-based moderation and smart-reply suggestions.
 - Honest AI status: this Worker does **not** load the Python scikit-learn `.joblib` models or run Python inference locally. Feedback is retained in D1; optional retraining can be delegated to a separately configured Python service.
-- Role-aware administration: `ADMIN_EMAILS` grants the Admin Dashboard and AI Lab to allowlisted accounts. Test Lab remains available to all signed-in users and supports up to 12 private interests per account. Admin overview, user directory, and reports are read-only in this release.
+- Role-aware administration: `ADMIN_EMAILS` grants the Admin Dashboard and AI Lab to allowlisted Google accounts. The admin workspace includes platform metrics, member search, suspend/restore, public-listing moderation, member-data erasure, report triage and a 180-day admin audit log. Test Lab remains available to signed-in members and supports up to 12 private interests per account.
+- Public Discover is available before sign-in. Public cards expose only offering/seeking, listed price range/currency and city; full profile details require Google sign-in. Members must accept the current Terms and explicitly opt in before their listing is public.
+- Published Privacy, Terms, Cookie, Refund and Accessibility pages. Profile controls support personal-data export, account deletion and public-listing visibility.
 
 ## Admin roles and public demo
 
-- Create the intended administrator account through normal sign-up; do not ship a default admin username or password.
+- Sign in to the intended administrator Google account, then add its verified email to the Cloudflare Worker `ADMIN_EMAILS` secret. Never add an admin role through profile fields or client-side settings.
 - Configure the deployed Worker secret with `npx wrangler secret put ADMIN_EMAILS` and enter one or more comma-separated account emails. This server-side allowlist is the only source of admin privileges.
 - Allowlisted users see the Admin Dashboard and AI Lab. Other signed-in users are redirected away from AI Lab.
 - Test Lab is available to all signed-in users. Their interests are saved inside their own D1 user profile and are excluded from public profile responses.
@@ -27,14 +29,14 @@ This is a separate Cloudflare Workers + D1 conversion. It does not modify the or
 
 ## Deliberate limitations
 
-- Google OAuth and Turnstile configuration are required. Email/password login, signup, reset, and email verification are disabled in the Cloudflare Worker.
+- Google OAuth and Turnstile configuration are required. Email/password login, signup, password reset and outbound email verification are disabled. Google sign-in requires a Google-verified email address.
 - The Worker cannot train Python models itself. The optional admin retraining endpoint only works when a separate Python AI service and its service/admin tokens are configured.
-- This Cloudflare conversion is not a security-reviewed production deployment. It includes D1-backed account/IP rate limits and account lockout, but add edge-level abuse controls, a proper email provider, privacy/data export/deletion, and operational monitoring before public use.
+- This Cloudflare conversion has not undergone an independent penetration test or legal review. It includes Google-only authentication, Turnstile, secure session cookies, origin checks, CSP/HSTS/security headers, D1-backed API rate limits, public listing field minimisation, account suspension/deletion, report moderation and audit logging. Configure Cloudflare edge protections and monitoring, complete the legal operator placeholders, test all user flows, and obtain local legal review before public use. Email delivery is not required by the current Google-only authentication flow.
 - Durable Objects and D1 have finite free quotas. Stay within Cloudflare's current free allowances; do not enable paid billing unless you explicitly choose to.
 
 ## Existing D1 database
 
-`wrangler.jsonc` points to the existing `roomiematch-db` database ID. The repository no longer seeds demo accounts. Migration `0004_remove_demo_accounts.sql` removes legacy `@demo.test` users and their associated requests, messages, reports, feedback, and saved/blocked references. Back up the database before applying it; it is intentionally destructive to those test records but leaves other user accounts intact. Do not apply it to a database unless you intend to remove those legacy demo records. Historical migrations `0002` and `0003` are retained unchanged for migration-history compatibility; they only update password hashes on legacy demo rows and do not create accounts. Migration `0004` removes those rows. `migrations/0001_schema.sql` is a reference schema for a fresh database only. The Worker creates the small `auth_limits` table on first authentication use if it is missing.
+`wrangler.jsonc` points to the existing `roomiematch-db` database ID. The repository no longer seeds demo accounts. Migration `0004_remove_demo_accounts.sql` removes legacy `@demo.test` users and their associated requests, messages, reports, feedback, and saved/blocked references. Back up the database before applying it; it is intentionally destructive to those test records but leaves other user accounts intact. Do not apply it to a database unless you intend to remove those legacy demo records. Historical migrations `0002` and `0003` are retained unchanged for migration-history compatibility; they only update password hashes on legacy demo rows and do not create accounts. Migration `0004` removes those rows. `migrations/0001_schema.sql` is a reference schema for a fresh database only. The Worker creates the small `auth_limits`, `request_limits` and `admin_audit` tables on first use if they are missing.
 
 ## Setup
 
@@ -70,12 +72,14 @@ Paste the same strong secret used by the existing migration if preserving active
 
 - `POST /api/auth/login`, `POST /api/auth/signup`, `GET /api/auth/me`
 - `POST /api/auth/verify`, `/resend`, `/forgot`, `/reset` (email-dependent routes explicitly return unavailable status)
+- `GET /api/public/people` (limited public listing cards only; full public detail returns 401)
+- `GET /api/people/me/export`, `DELETE /api/people/me`
 - `GET /api/people`, `PUT /api/people/me`, `POST /api/people/tags`, `/extract`, `/price`
 - `GET /api/people/:id`, `GET /api/people/:id/similar`, `POST /api/people/:id/feedback|save|block|report`
 - `GET|POST /api/requests`, `POST /api/requests/:id/respond`
 - `GET /api/messages`, `GET /api/messages/unread`, `POST /api/messages/suggest`, `GET|POST /api/messages/:userId`
 - `GET /api/places?city=...`, `GET /api/ai/status`, `POST /api/ws/ticket`, WebSocket `/ws`
-- Admin retraining returns 501 by design on Workers.
+- Admin endpoints: `/api/admin/overview`, `/users`, `/reports`, `/audit`, report status updates, user suspend/restore, listing hide/publish and account erasure. Admin retraining is available only when a separate Python service and its service/admin tokens are configured.
 
 ## Notes about the source archives
 

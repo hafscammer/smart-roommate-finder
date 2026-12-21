@@ -3,7 +3,7 @@ const $ = s => document.querySelector(s);
 const app = $("#admin-app");
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const number = value => Number(value || 0).toLocaleString();
-const titles = {overview:"Overview",users:"User directory",reports:"Reports","ai-lab":"AI Lab"};
+const titles = {overview:"Overview",users:"User directory",reports:"Reports",audit:"Audit log","ai-lab":"AI Lab"};
 let currentUser = null;
 let activeTab = "";
 let renderSequence = 0;
@@ -38,7 +38,7 @@ function table(headers, rows, empty) {
 async function overview() {
   const d = await api("/admin/overview");
   app.innerHTML = pageHeading("PLATFORM OPERATIONS","Platform overview","A live snapshot of RoomieMatch activity and community health.")
-    + `<div class="metric-grid">${metric("Registered accounts",d.users,"All platform accounts")}${metric("Verified accounts",d.verified,"Email-verified members")}${metric("Completed profiles",d.listings,"Profiles ready for matching")}${metric("Pending requests",d.pendingRequests,"Awaiting a response")}${metric("Accepted connections",d.acceptedRequests,"Confirmed roommate connections")}${metric("Messages exchanged",d.messages,"Platform conversations")}${metric("Open reports",d.openReports,"Items requiring moderation review")}</div>
+    + `<div class="metric-grid">${metric("Registered accounts",d.users,"All platform accounts")}${metric("Google-verified accounts",d.verified,"Google email verification completed")}${metric("Completed profiles",d.listings,"Profiles ready for matching")}${metric("Pending requests",d.pendingRequests,"Awaiting a response")}${metric("Accepted connections",d.acceptedRequests,"Confirmed roommate connections")}${metric("Messages exchanged",d.messages,"Platform conversations")}${metric("Open reports",d.openReports,"Items requiring moderation review")}${metric("Suspended accounts",d.suspended,"Accounts restricted by administrators")}}</div>
     <section class="panel"><div class="panel-heading"><div><h2>Administration workspace</h2><p class="subtle">Platform-level tools. No member-facing roommate features are included here.</p></div><span class="status-pill">ADMIN ONLY</span></div><div class="quick-grid">
       <div class="quick-card"><b>User directory</b><small>Inspect registered accounts and profile completion.</small></div>
       <div class="quick-card"><b>Community reports</b><small>Review reports submitted by members.</small></div>
@@ -47,19 +47,19 @@ async function overview() {
 }
 async function users() {
   const rows = await api("/admin/users");
-  const makeRows = list => list.map(u => `<tr data-search="${esc([u.name,u.email,u.city].join(" ").toLowerCase())}"><td><b>${esc(u.name || "—")}</b></td><td>${esc(u.email || "—")}</td><td>${esc(u.city || "—")}</td><td><span class="status-pill">${u.verified ? "Verified" : "Unverified"}</span></td><td>${u.done ? "Complete" : "Incomplete"}</td></tr>`);
-  app.innerHTML = pageHeading("ACCOUNT MANAGEMENT","User directory","Review platform accounts and profile status. Account data is read-only in this release.")
-    + `<section class="panel"><div class="panel-heading"><div><h2>Registered accounts</h2><p class="subtle">Showing up to the latest 200 accounts.</p></div><input id="user-search" class="search-input" type="search" placeholder="Search name, email or city" aria-label="Search users"></div><div id="user-table">${table(["Name","Email","City","Verification","Profile"],makeRows(rows),"No registered accounts found.")}</div></section>`;
+  const makeRows = list => list.map(u => `<tr data-search="${esc([u.name,u.email,u.city].join(" ").toLowerCase())}"><td><b>${esc(u.name || "—")}</b></td><td>${esc(u.email || "—")}</td><td>${esc(u.city || "—")}</td><td>${esc(u.phone||"—")}</td><td><span class="status-pill">${u.verified ? "Google verified" : "Unverified"}</span></td><td>${u.done ? "Complete" : "Incomplete"}</td><td>${u.publicListing ? "Public listing" : "Hidden"}</td><td>${u.suspended ? "Suspended" : "Active"}${u.suspensionReason ? `<small>${esc(u.suspensionReason)}</small>` : ""}</td><td><button type="button" class="admin-action" data-admin-action="${u.suspended ? "restore" : "suspend"}" data-id="${u.id}">${u.suspended ? "Restore" : "Suspend"}</button> <button type="button" class="admin-action" data-admin-action="${u.publicListing ? "hide-listing" : "show-listing"}" data-id="${u.id}">${u.publicListing ? "Hide listing" : "Publish listing"}</button> <button type="button" class="admin-action danger" data-admin-action="delete" data-id="${u.id}">Delete</button></td></tr>`);
+  app.innerHTML = pageHeading("ACCOUNT MANAGEMENT","User directory","Search members, inspect public listing status, suspend unsafe accounts or erase member data.")
+    + `<section class="panel"><div class="panel-heading"><div><h2>Registered accounts</h2><p class="subtle">Showing up to the latest 200 accounts.</p></div><input id="user-search" class="search-input" type="search" placeholder="Search name, email or city" aria-label="Search users"></div><div id="user-table">${table(["Name","Email","City","Phone (masked)","Google","Profile","Visibility","Status","Actions"],makeRows(rows),"No registered accounts found.")}</div></section>`;
   $("#user-search").addEventListener("input", e => {
     const q = e.target.value.trim().toLowerCase();
     app.querySelectorAll("#user-table tbody tr").forEach(row => { row.hidden = !row.dataset.search.includes(q); });
   });
 }
 async function reports() {
-  const rows = await api("/admin/reports");
-  const body = rows.map(r => `<tr><td>${esc(r.reporter || "—")}</td><td>${esc(r.targetName || "—")}</td><td>${esc(r.reason || "—")}</td><td>${r.at ? esc(new Date(r.at).toLocaleString()) : "—"}</td></tr>`);
-  app.innerHTML = pageHeading("TRUST & SAFETY","Community reports","Review safety reports submitted by RoomieMatch members.")
-    + `<section class="panel"><div class="panel-heading"><div><h2>Submitted reports</h2><p class="subtle">Read-only review queue. No report or account changes are made here.</p></div><span class="status-pill">${number(rows.length)} REPORTS</span></div>${table(["Reporter","Reported account","Reason","Submitted"],body,"No community reports to review.")}</section>`;
+  const rows=await api("/admin/reports");
+  const body=rows.map(r=>`<tr><td>${esc(r.reporter||"—")}</td><td>${esc(r.targetName||"—")}</td><td>${esc(r.reason||"—")}</td><td>${r.at?esc(new Date(r.at).toLocaleString()):"—"}</td><td><select aria-label="Report status" id="report-status-${r.id}"><option value="open" ${r.status==="open"?"selected":""}>Open</option><option value="resolved" ${r.status==="resolved"?"selected":""}>Resolved</option><option value="dismissed" ${r.status==="dismissed"?"selected":""}>Dismissed</option></select><input id="report-note-${r.id}" aria-label="Moderation note" maxlength="500" placeholder="Moderation note" value="${esc(r.resolution||"")}"><button type="button" class="admin-action" data-report-save="${r.id}">Save</button></td></tr>`);
+  app.innerHTML=pageHeading("TRUST & SAFETY","Community reports","Triage reports, record moderation decisions and preserve a review trail.")
+   + `<section class="panel"><div class="panel-heading"><div><h2>Submitted reports</h2><p class="subtle">Set a report to open, resolved or dismissed. Decisions are recorded in the admin audit log.</p></div><span class="status-pill">${number(rows.filter(r=>r.status==="open").length)} OPEN</span></div>${table(["Reporter","Reported account","Reason","Submitted","Moderation"],body,"No community reports to review.")}</section>`;
 }
 async function aiLab() {
   let status = {}, report = {};
@@ -70,30 +70,57 @@ async function aiLab() {
   const publicData = status.public_data || {};
   const sources = Array.isArray(publicData.sources) ? publicData.sources : [];
   const sourceRows = sources.map(s => `<div class="source-row"><span><b>${esc(s.name || "Public dataset")}</b><small>${esc(s.license || "Licence not reported")}</small></span><b>${number(s.records)}</b></div>`).join("");
-  const auc = Number(models["Gradient boosting (tuned)"] ?? .9453);
-  const baseline = Number(models["Rule formula (original)"] ?? .889);
-  const blind = report.text?.rows?.find(row => String(row[0]).includes("BLIND test, first look")) || ["Blind first-look",.946,.829,.571,.861];
+  const auc = Number.isFinite(Number(models["Gradient boosting (tuned)"])) ? Number(models["Gradient boosting (tuned)"]) : null;
+  const baseline = Number.isFinite(Number(models["Rule formula (original)"])) ? Number(models["Rule formula (original)"]) : null;
+  const blind = report.text?.rows?.find(row => String(row[0]).includes("BLIND test, first look")) || null;
   const engineOnline = status.engine === "python";
   app.innerHTML = pageHeading("MODEL INTELLIGENCE","AI Lab","Monitor inference health, training data and measured model performance.")
     + `<section class="panel"><div class="ai-status"><div><span class="eyebrow">LIVE INFERENCE ENGINE</span><h2>${engineOnline ? "Python ML service online" : "Rule-based fallback active"}</h2><p class="subtle">${esc(status.label || "Engine status unavailable")}</p></div><span class="status-pill">${esc(status.engine || "UNKNOWN").toUpperCase()}</span></div><div class="ai-tiles">
       <div class="ai-tile"><b>${engineOnline ? "Online" : "Fallback"}</b><small>Inference engine</small></div>
       <div class="ai-tile"><b>${number(status.n_real)}</b><small>Real interaction labels</small></div>
       <div class="ai-tile"><b>${status.trained_at ? esc(new Date(status.trained_at).toLocaleDateString()) : "—"}</b><small>Last model training</small></div>
-      <div class="ai-tile"><b>${number(setup.test_pairs || 2443)}</b><small>Held-out test pairs</small></div>
+      <div class="ai-tile"><b>${number(setup.test_pairs)}</b><small>Held-out test pairs</small></div>
     </div><p class="subtle" style="margin-top:13px">${engineOnline ? "The Python service is responding to inference requests." : "The Worker does not execute Python models. It currently uses its rule-based fallback; learned inference requires the separately hosted Python service."}</p></section>
     <section class="panel"><div class="panel-heading"><div><h2>Model evaluation</h2><p class="subtle">Offline evaluation results; not a guarantee of real-world roommate outcomes.</p></div><span class="status-pill">BENCHMARKS</span></div><div class="ai-tiles">
-      <div class="ai-tile"><b>${(auc*100).toFixed(2)}%</b><small>Compatibility AUC</small></div>
-      <div class="ai-tile"><b>${(baseline*100).toFixed(2)}%</b><small>Original rules AUC</small></div>
-      <div class="ai-tile"><b>${(Number(report.calibration?.ece ?? .0187)*100).toFixed(2)}%</b><small>Calibration error</small></div>
-      <div class="ai-tile"><b>${(Number(report.ranking?.ndcg5?.mutual ?? .9902)*100).toFixed(2)}%</b><small>Two-way ranking NDCG@5</small></div>
-      <div class="ai-tile"><b>${(Number(report.occupation_unseen_titles ?? .9948)*100).toFixed(2)}%</b><small>Unseen job-title accuracy</small></div>
-      <div class="ai-tile"><b>${(Number(blind[4])*100).toFixed(1)}%</b><small>Blind first-look overall</small></div>
-      <div class="ai-tile"><b>${(Number(blind[1])*100).toFixed(1)}%</b><small>Occupation detection</small></div>
-      <div class="ai-tile"><b>${(Number(blind[2])*100).toFixed(1)}%</b><small>Lifestyle detection</small></div>
+      <div class="ai-tile"><b>${auc===null?"—":(auc*100).toFixed(2)+"%"}</b><small>Compatibility AUC</small></div>
+      <div class="ai-tile"><b>${baseline===null?"—":(baseline*100).toFixed(2)+"%"}</b><small>Original rules AUC</small></div>
+      <div class="ai-tile"><b>${Number.isFinite(Number(report.calibration?.ece))?(Number(report.calibration.ece)*100).toFixed(2)+"%":"—"}</b><small>Calibration error</small></div>
+      <div class="ai-tile"><b>${Number.isFinite(Number(report.ranking?.ndcg5?.mutual))?(Number(report.ranking.ndcg5.mutual)*100).toFixed(2)+"%":"—"}</b><small>Two-way ranking NDCG@5</small></div>
+      <div class="ai-tile"><b>${Number.isFinite(Number(report.occupation_unseen_titles))?(Number(report.occupation_unseen_titles)*100).toFixed(2)+"%":"—"}</b><small>Unseen job-title accuracy</small></div>
+      <div class="ai-tile"><b>${blind?(Number(blind[4])*100).toFixed(1)+"%":"—"}</b><small>Blind first-look overall</small></div>
+      <div class="ai-tile"><b>${blind?(Number(blind[1])*100).toFixed(1)+"%":"—"}</b><small>Occupation detection</small></div>
+      <div class="ai-tile"><b>${blind?(Number(blind[2])*100).toFixed(1)+"%":"—"}</b><small>Lifestyle detection</small></div>
     </div><p class="subtle" style="margin-top:13px">Blind-set figures are from the first-look evaluation. Later results on the same set are excluded because that set informed fixes.</p></section>
     <section class="panel"><div class="panel-heading"><div><h2>Approved public training data</h2><p class="subtle">Only verified CC0/public-domain sources should be ingested.</p></div><span class="status-pill">${sources.length ? "SOURCES RECORDED" : "NO SOURCES"}</span></div>${sourceRows || '<p class="subtle">No approved external datasets are recorded in this model build.</p>'}<div class="ai-tiles"><div class="ai-tile"><b>${number(publicData.occupation_titles)}</b><small>Occupation title records</small></div><div class="ai-tile"><b>${number(publicData.moderation_examples)}</b><small>Moderation text examples</small></div></div></section>`;
 }
-const views = {overview,users,reports,"ai-lab":aiLab};
+async function auditLog(){
+ const rows=await api("/admin/audit");
+ const body=rows.map(r=>`<tr><td>${r.created_at?esc(new Date(r.created_at).toLocaleString()):"—"}</td><td>${esc(r.actor_email)}</td><td>${esc(r.action)}</td><td>${esc(r.target_type)} #${esc(r.target_id??"—")}</td><td>${esc(r.detail||"—")}</td></tr>`);
+ app.innerHTML=pageHeading("ACCOUNTABILITY","Admin audit log","Recent administrative actions. Entries are retained for up to 180 days.")
+  +`<section class="panel">${table(["Time","Administrator","Action","Target","Details"],body,"No admin actions recorded yet.")}</section>`;
+}
+const views = {overview,users,reports,audit:auditLog,"ai-lab":aiLab};
+document.addEventListener("click",async event=>{
+ const action=event.target.closest("[data-admin-action]");
+ if(action){
+  const id=Number(action.dataset.id),kind=action.dataset.adminAction;
+  try{
+   if(kind==="delete"&&!confirm("Permanently erase this member's profile and associated messages, requests and feedback? Reports will be retained with deleted-user references."))return;
+   let reason="";
+   if(kind==="suspend"){const entered=prompt("Reason for suspending this account:");if(entered===null)return;reason=entered.trim()||"Policy review";}
+   await (kind==="delete"?api("/admin/users/"+id,"DELETE"):api("/admin/users/"+id+"/"+kind,"POST",{reason}));
+   toast(kind==="delete"?"Member data deleted":kind==="suspend"?"Account suspended":kind==="restore"?"Account restored":kind==="hide-listing"?"Public listing hidden":"Public listing published");
+   await render("users");
+  }catch(error){toast(error.message||"Admin action failed");}
+  return;
+ }
+ const saveReport=event.target.closest("[data-report-save]");
+ if(saveReport){
+  const id=Number(saveReport.dataset.reportSave),status=$("#report-status-"+id)?.value||"open",resolution=$("#report-note-"+id)?.value||"";
+  try{await api("/admin/reports/"+id,"POST",{status,resolution});toast("Report updated");await render("reports");}
+  catch(error){toast(error.message||"Could not update report");}
+ }
+});
 async function render(tab) {
   const seq = ++renderSequence;
   setActive(tab);

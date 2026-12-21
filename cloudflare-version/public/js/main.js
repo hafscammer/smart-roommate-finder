@@ -34,7 +34,8 @@ const fill = (f, V) => [...f.elements].forEach(e => { if (!e.name) return; const
 const toast = (m, bad) => { const t = $("#toast"); t.textContent = m; t.style.background = bad ? "var(--bad)" : ""; t.style.color = bad ? "#fff" : ""; t.classList.add("show"); t.classList.toggle("is-bad", !!bad); replay(t, "rm-toast-pop"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 3000); };
 const to = t => (location.hash === "#" + t ? go() : (location.hash = t));
 const time = ts => new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-const route = () => { const [raw, a] = (location.hash.slice(1) || "home").split("/"); if (raw === "verify" || raw === "reset") return [raw, a]; if(!me&&["discover","u"].includes(raw))return [raw,a]; const p = raw === "ai-lab" && !me?.isAdmin ? "taste" : raw; return [me ? (views[p] && p !== "auth" ? p : "home") : "auth", a]; };
+const TERMS_VERSION="2026-12-21";
+const route = () => { const [raw,a]=(location.hash.slice(1)||(me?"home":"discover")).split("/");if(raw==="verify"||raw==="reset")return [me?(me.termsVersion!==TERMS_VERSION?"profile":"home"):"discover",a];if(!me&&["discover","u","auth"].includes(raw))return [raw,a];if(me&&me.termsVersion!==TERMS_VERSION&&raw!=="profile")return ["profile",a];const p=raw==="ai-lab"&&!me?.isAdmin?"taste":raw;return [me?(views[p]&&p!=="auth"?p:"home"):(raw==="auth"?"auth":"discover"),a]; };
 
 function nav() {
   if (!me) { side.innerHTML = "<div class=\"topbar-inner\"><a class=\"logo\" href=\"/\">RoomieMatch</a><nav class=\"topnav\"><a class=\"nl\" href=\"#discover\">Discover</a><a class=\"nl\" href=\"#\" data-act=\"public-login\">Sign in</a></nav></div>";return; }
@@ -49,7 +50,7 @@ async function badges() {
 const views = {
   async auth() {
     app.innerHTML = `<div class="land"><section class="pitch"><div class="auth-visual" aria-hidden="true"><div class="auth-visual-caption"><span>ROOMMATES, REIMAGINED</span><b>Find your kind of home.</b></div></div><div class="logo">RoomieMatch</div><h1>Find a roommate you will actually get along with.</h1>
-    <ul><li>Two-way AI scores: how well they fit you and how well you fit them</li><li>Tags and professions read from your own words</li><li>Commute distance, price checks and safety screening built in</li><li>Live chat with typing indicators, read receipts and smart replies</li></ul></section>
+    <ul><li>Lifestyle-based roommate compatibility estimates</li><li>Optional profile insights from your own words</li><li>Area-distance estimates and indicative rent ranges</li><li>Live chat with typing indicators, read receipts and smart replies</li></ul></section>
     <section class='formside'><div class='auth'><h2>Welcome to RoomieMatch</h2><p class='mu'>Sign in securely with your Google account.</p>
      <div id='turnstile-box' class='rm-turnstile'></div><div id='google-btn' class='rm-google-btn'></div>
      <div class='auth-google-note'>Your Google account is used to create and access your RoomieMatch account.</div><div id="google-profile-wrap" hidden><div class="divider"><span>One last step</span></div><h3>Complete your account</h3><p class="mu">A valid phone number is required. It stays private and will not appear on your public profile. Ownership will be verified later when WhatsApp verification is introduced.</p>
@@ -79,26 +80,28 @@ const views = {
     if (!$("#st")) return;
     $("#st").innerHTML = [["Strong matches", top.filter(o => o.match.s >= 75).length, "discover"], ["Requests waiting", B.req, "requests"], ["Unread messages", B.msg, "chat"]].map(([l, n, h]) => `<a class="stat" href="#${h}"><b data-count-to="${n}">0</b><small class="mu">${l}</small></a>`).join("");
     const pc = complete(me); $("#cp").innerHTML = pc < 100 ? `<div class="note"><b>Your profile is ${pc}% complete.</b> A full profile gets better matches. <a href="#profile">Finish it now</a><div class="mt"><i style="width:${pc}%"></i></div></div>` : "";
-    if ((me.taste_n || 0) < 6) $("#cp").insertAdjacentHTML("beforeend", '<div class="note"><b>Teach the AI your taste.</b> Two minutes in <a href="#taste">Taste Lab</a> and Discover starts ordering people the way you would.</div>');
+    if ((me.taste_n || 0) < 6) $("#cp").insertAdjacentHTML("beforeend", '<div class="note"><b>Personalize your matching preferences.</b> Two minutes in <a href="#taste">Taste Lab</a> and Discover starts ordering people the way you would.</div>');
     $("#g").innerHTML = top.slice(0, 3).map(card).join("") || '<div class="empty"><b>No matches yet</b></div>';
   },
 
   discover() {
-    app.innerHTML = `<section class="page-cover discover-cover"><div class="cover-orb"></div><span class="eyebrow">THE ROOMIEMATCH COMMUNITY</span><h1>Meet your next<br>great housemate.</h1><p>Thoughtful matches based on lifestyle, budget and the way you like to live.</p><div class="cover-actions"><span class="cover-note">${ic("sparkles")} ${me ? "AI-ranked people, not random listings" : "Browse public roommate profiles"}</span></div></section><div class="section-heading discover-heading"><div><span class="eyebrow">EXPLORE PEOPLE</span><h2>Discover roommates</h2><p class="mu">${me ? "Suggestions and requests are limited to your selected gender group." : "Explore roommate profiles freely. Sign in only when you want to contact someone."}</p></div>${me ? '<a class="text-link" href="#taste">Tune your taste '+ic("sparkles")+'</a>' : '<a class="text-link" href="#">Sign in to connect</a>'}</div><form class="tools" id="fl">
-    <div class="row"><input name="city" placeholder="City" aria-label="City"><input name="max" type="number" placeholder="Max budget" aria-label="Max budget"><select name="sort" aria-label="Sort"><option value="match">Best match</option><option value="budget">Lowest budget</option><option value="new">Newest</option></select></div>
-    <div class="row"><span class="lb">Property</span>${seg("type", [["", "Any"], ...Object.entries(TYPE)])}<span class="lb">Bedrooms</span>${seg("beds", [["", "Any"], [1, "1"], [2, "2"], [3, "3+"]])}</div>
-    <div class="row"><span class="lb">Who</span>${seg("role", [["", "Everyone"], ["host", "Offering"], ["seeker", "Seeking"]])}${tog("furn", "Furnished")}${me ? tog("saved", "Saved only") : ""}</div></form><div class="grid" id="g">${sk(6)}</div>`;
+    app.innerHTML = '<section class="page-cover discover-cover"><div class="cover-orb"></div><span class="eyebrow">THE ROOMIEMATCH COMMUNITY</span><h1>Meet your next<br>great housemate.</h1><p>Thoughtful roommate listings with clear prices and locations.</p><div class="cover-actions"><span class="cover-note">' + ic("sparkles") + (me ? "Your private matching workspace" : "Browse public roommate listings") + '</span></div></section>' +
+      '<div class="section-heading discover-heading"><div><span class="eyebrow">EXPLORE PEOPLE</span><h2>Discover roommates</h2><p class="mu">' + (me ? "Full profiles and matching are available after sign-in." : "Browse limited listing cards. Sign in only when you want to view full details.") + '</p></div>' + (me ? '<a class="text-link" href="#taste">Tune your taste</a>' : '<a class="text-link" href="#auth">Sign in</a>') + '</div>' +
+      '<form class="tools" id="fl"><div class="row"><input name="city" placeholder="City" aria-label="City"><select name="sort" aria-label="Sort"><option value="new">Newest</option><option value="budget">Lowest price (same currency)</option>' + (me ? '<option value="match">Best match</option>' : '') + '</select></div>' +
+      (me ? '<div class="row"><span class="lb">Property</span>' + seg("type", [["", "Any"], ...Object.entries(TYPE)]) + '<span class="lb">Bedrooms</span>' + seg("beds", [["", "Any"], [1, "1"], [2, "2"], [3, "3+"]]) + '</div>' : '') +
+      '<div class="row"><span class="lb">Who</span>' + seg("role", [["", "Everyone"], ["host", "Offering"], ["seeker", "Seeking"]]) + (me ? tog("furn", "Furnished") : "") + '</div></form><div class="grid" id="g">' + sk(6) + '</div>';
     fill($("#fl"), F); return load();
   },
 
   async u(id) {
+    if(!me){app.innerHTML='<a href="#discover" class="mu">&larr; Back to Discover</a><section class="pan rm-public-gate"><span class="eyebrow">ROOMIEMATCH MEMBER</span><div class="rm-gate-blur" aria-hidden="true"><div></div><div></div><div></div></div><h2>Sign in to view this roommate profile</h2><p class="mu">Visitors can see only whether a member is offering or seeking, the listed price range and city. Full profile details require Google sign-in.</p><button class="primary" type="button" data-act="public-login">Continue with Google</button></section>';return;}
     app.innerHTML = sk(1);
-    const o = await api((me?"/people/":"/public/people/") + id), m = o.match||{s:0,rank:0,block:""};
+    const o = await api("/people/" + id), m = o.match||{s:0,rank:0,block:""};
     const act = { "": m.block ? '<button disabled>Not compatible</button>' : `<button data-act="conn" data-id="${o.id}">Send request</button>`, "pending-out": '<button disabled>Request sent</button>', "pending-in": '<a class="btn" href="#requests">Review their request</a>', accepted: `<a class="btn" href="#chat/${o.id}">Message</a>`, declined: '<button disabled>Declined</button>', expired: `<button data-act="conn" data-id="${o.id}">Send again</button>` }[o.rel];
-    const facts = [["Property", TYPE[o.type]], ["Bedrooms", o.beds], ["Furnished", o.furn ? "Yes" : "No"], ["Budget", `${money(o.min)}-${money(o.max)}/mo`], ["Move-in", o.movein || "Flexible"], ["Stay", ST[o.stay] || "6 months"]];if(!me){app.innerHTML=`<a href='#discover' class='mu'>&larr; Back to discover</a><div class='hero'><div class='cb' style='--h:${hue(o.name)}'></div><div class='hd'>${avatar(o,'lg')}<div class='gr'><h2>${esc(o.name)}, ${o.age}</h2><span class='mu'>${esc(o.profession||'')} · ${esc(o.city||'No city yet')} · ${o.role==='host'?'Offering':'Looking for'} a ${TYPE[o.type].toLowerCase()}</span></div></div></div><div class='cols'><section class='pan'><h3>About</h3><p>${esc(o.bio||'No description yet.')}</p><div>${chips(o.tags)}</div><h3>Lifestyle</h3><div>${chipsHtml(chipsOf(o))}</div></section><section class='pan'><h3>Place and budget</h3><dl class='facts2'>${facts.map(([a,b])=>`<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl><p class='mu'>Sign in to view personalized compatibility and contact this person.</p><a class='btn' href='#'>Sign in to send a request</a></section></div>`;return;}
+    const facts = [["Property", TYPE[o.type]], ["Bedrooms", o.beds], ["Furnished", o.furn ? "Yes" : "No"], ["Budget", `${money(o.min)}-${money(o.max)}/mo`], ["Move-in", o.movein || "Flexible"], ["Stay", ST[o.stay] || "6 months"]];
 
     app.innerHTML = `<a href="#discover" class="mu">&larr; Back to discover</a><div class="hero"><div class="cb" style="--h:${hue(o.name)}"></div><div class="hd">${avatar(o, "lg")}
-    <div class="gr"><h2>${esc(o.name)}, ${o.age}</h2><span class="mu">${o.profession ? esc(o.profession) + " · " : ""}${esc(o.city || "No city yet")} · ${o.role === "host" ? "Offering" : "Looking for"} a ${TYPE[o.type].toLowerCase()}${o.verified ? ' · <span class="ver">Verified</span>' : ""}</span></div>${ring(m)}</div>
+    <div class="gr"><h2>${esc(o.name)}, ${o.age}</h2><span class="mu">${o.profession ? esc(o.profession) + " · " : ""}${esc(o.city || "No city yet")} · ${o.role === "host" ? "Offering" : "Looking for"} a ${TYPE[o.type].toLowerCase()}${o.verified ? ' · <span class="ver">Google email verified</span>' : ""}</span></div>${ring(m)}</div>
     <div class="acts">${act}<button class="g ${o.saved ? "on" : ""}" data-act="save" data-id="${o.id}">${ic("heart")} ${o.saved ? "Saved" : "Save"}</button><button class="g" data-act="block" data-id="${o.id}">Block</button><button class="g" data-act="report" data-id="${o.id}">Report</button></div></div>
     <div class="cols"><section class="pan"><h3 style="margin-top:0">About</h3><p>${esc(o.bio || "No description yet.")}</p><div>${chips(o.tags)}</div>${o.persona ? `<p class="mu" style="margin:8px 0 0">Roommate persona: <b>${esc(o.persona)}</b></p>` : ""}<h3>Lifestyle</h3><div>${chipsHtml(chipsOf(o)) || '<span class="mu">Not specified</span>'}</div></section>
     <section class="pan"><h3 style="margin-top:0">Place and budget</h3><dl class="facts2">${facts.map(([a, b]) => `<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join("")}</dl>${priceHtml(o)}${distHtml(m)}
@@ -124,38 +127,38 @@ const views = {
     <div id="profile-editor" hidden><p class="mu" id="stp"></p><div class="prog"><i id="pg"></i></div><form id="pf" class="wiz">
     ${sec("About you", `<div class="photo"><div id="pp"></div><div><button type="button" class="g sm" data-act="photo">Upload photo</button> <button type="button" class="g sm" data-act="photo-rm">Remove</button><p class="mu"><small>Optional. JPG, PNG or WebP. We crop it to a square.</small></p><input type="file" id="pf-file" accept="image/jpeg,image/png,image/webp" hidden></div></div><div class="two"><label>Name<input name="name" required></label><label>Age<input name="age" type="number" min="18" max="99"></label></div><label>Mobile number<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+923001234567" pattern="\+[1-9][0-9]{7,14}" maxlength="16" required></label><small class="mu">Use international format with + and country code. It stays private and is not verified yet.</small><div class="two"><label>Gender<select name="gender" required><option value="">Choose gender</option><option value="male">Male</option><option value="female">Female</option></select></label></div><div class="two"><label>City<input name="city" required></label><label>Country<select name="country"><option value="PK">Pakistan · PKR</option><option value="GB">United Kingdom · GBP</option><option value="CA">Canada · CAD</option><option value="US">United States · USD</option><option value="IN">India · INR</option><option value="AE">United Arab Emirates · AED</option><option value="AU">Australia · AUD</option><option value="NZ">New Zealand · NZD</option><option value="DE">Germany · EUR</option><option value="FR">France · EUR</option><option value="SA">Saudi Arabia · SAR</option><option value="BD">Bangladesh · BDT</option><option value="NG">Nigeria · NGN</option><option value="ZA">South Africa · ZAR</option><option value="TR">Türkiye · TRY</option><option value="SG">Singapore · SGD</option></select></label></div><p class="mu"><small>Roommate suggestions are only shown within the same gender group.</small></p><label>I am</label>${seg("role", [["seeker", "Looking for a place"], ["host", "Offering a place"]])}`)}
     ${sec("The place", `<label>Property type</label>${seg("type", Object.entries(TYPE))}<label>Bedrooms</label>${seg("beds", [[1, "1"], [2, "2"], [3, "3"], [4, "4+"]])}<div class="seg">${tog("furn", "Furnished")}</div><div class="two"><label>Area<select name="area" id="sel-area"></select></label><label>Study or work location<select name="anchor" id="sel-anchor"></select></label></div><p class="mu"><small>Used to rank people by commute distance.</small></p><div class="two"><label>Min budget (<span data-currency-label></span>/mo)<input name="min" type="number" min="0"></label><label>Max budget (<span data-currency-label></span>/mo)<input name="max" type="number" min="0"></label></div><div class="pricebox" id="pricebox" hidden></div><div class="two"><label>Move-in date<input name="movein" type="date"></label><div><label>Stay length</label>${seg("stay", [["3", "3 mo"], ["6", "6 mo"], ["12", "12+ mo"]])}</div></div>`)}
-    ${sec("In your words", `<p class="mu">Describe yourself and the home you want. The AI reads it and fills in your lifestyle, habits and must-haves for you.</p>
+    ${sec("In your words", `<p class="mu">Describe yourself and the home you want. RoomieMatch analyses your description and suggests lifestyle details you can review and edit.</p>
       <textarea name="bio" rows="6" maxlength="500" placeholder="Example: I'm a student who studies late and loves quiet evenings. I keep the kitchen spotless, it's a must. No smokers please."></textarea>
       <div class="seg starters">${STARTERS.map(([l, t]) => `<button type="button" class="g sm" data-act="starter" data-t="${esc(t)}">+ ${l}</button>`).join("")}</div>
-      <div class="aipanel"><div class="aih"><b>What the AI understood</b><small class="mu" id="aistat"></small></div><div id="aichips"></div><div id="ai-occupations" class="rm-occ-list"><span class="mu">Your work or study details will appear here.</span></div></div>
+      <div class="aipanel"><div class="aih"><b>Profile suggestions</b><small class="mu" id="aistat"></small></div><div id="aichips"></div><div id="ai-occupations" class="rm-occ-list"><span class="mu">Your work or study details will appear here.</span></div></div>
       <details class="adj"><summary>Not quite right? Adjust manually</summary><div class="q"><b>Profession</b><input name="profession" maxlength="40" placeholder="e.g. Software developer"></div>${TR.map(t => `<div class="q"><b>${t.q}</b>${seg(t.k, t.o)}<small class="mu">How much does this matter to you?</small>${seg("w_" + t.k, IMP)}</div>`).join("")}
       <div class="q"><b>Habits</b><div class="seg">${tog("smoke", "I smoke")}${tog("pets", "I have pets")}${tog("wfh", "I work from home")}${tog("veg", "Vegetarian")}</div></div>
       <div class="q"><b>Dealbreakers</b><div class="seg">${tog("nosmoke", "No smokers")}${tog("nopets", "No pets")}</div></div></details>`)}
-    ${sec("Review", `<div id="rv"></div><div class="note"><b>AI tags (up to 2):</b> <span id="pt"></span></div><div class="err" id="err" role="status"></div>`)}
+    ${sec("Review", `<div id="rv"></div><div class="note"><b>Suggested tags (up to 2):</b> <span id="pt"></span></div><div class="rm-consent"><label><input type="checkbox" name="termsAccepted" required> I accept the <a href="/terms.html" target="_blank" rel="noopener">Terms &amp; Conditions</a> and acknowledge the <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</label><label><input type="checkbox" name="publicListing"> Publish my listing card publicly. Visitors can see only offering/seeking, my price range and city. Full profile details require sign-in.</label></div><div class="err" id="err" role="status"></div>`)}
     <div class="nav2"><button type="button" class="g" data-act="back">Back</button><div class="navr"><button type="button" data-act="next">Next</button><button id="sv" hidden>Save profile</button></div></div></form></div>
-    <p class="profile-logout"><a href="#" data-act="out">Log out</a></p>`;
-    fill($("#pf"), { ...me, beds: Math.min(me.beds, 4), ...Object.fromEntries(TR.flatMap(t => [[t.k, snap(me[t.k])], ["w_" + t.k, snap(me.w[t.k])]])) }); show(); paintChips(); paintPhoto(); $("#sel-area").dataset.v = me.area || ""; $("#sel-anchor").dataset.v = me.anchor || ""; if ((me.bio || "").trim().length >= 8) extractNow(false); if (!validPhoneInput(me.phone)) { $("#profile-editor").hidden = false; $(".profile-page-head")?.classList.add("editing"); toast("Add a valid mobile number to continue using RoomieMatch."); }
+    <p class="profile-logout"><button type="button" class="g" data-act="export-data">Download my data</button> <button type="button" class="g" data-act="delete-account">Delete account and personal data</button> · <a href="#" data-act="out">Log out</a></p>`;
+    fill($("#pf"), { ...me,termsAccepted:me.termsVersion===TERMS_VERSION,publicListing:me.publicListing===true,beds:Math.min(me.beds,4),...Object.fromEntries(TR.flatMap(t=>[[t.k,snap(me[t.k])],["w_"+t.k,snap(me.w[t.k])]])) }); show(); paintChips(); paintPhoto(); $("#sel-area").dataset.v = me.area || ""; $("#sel-anchor").dataset.v = me.anchor || ""; if ((me.bio || "").trim().length >= 8) extractNow(false); if (!me.done||me.termsVersion!==TERMS_VERSION||!validPhoneInput(me.phone)) { $("#profile-editor").hidden = false; $(".profile-page-head")?.classList.add("editing"); toast(me.termsVersion!==TERMS_VERSION?"Review and accept the updated Terms before continuing.":"Complete your profile to continue using RoomieMatch."); }
   },
 
   async "ai-lab"() {
     let report = {}; try { report = await fetch("/data/ai-evaluation.json").then(r => r.json()); } catch (e) {}
     let status = AIS || {}; try { status = await api("/ai/status"); AIS = status; nav(); } catch (e) {}
-    const auc = report.models?.["Gradient boosting (tuned)"] ?? .9453, base = report.models?.["Rule formula (original)"] ?? .889;
-    const setup = report.setup || {users:1500,pairs:60000,test_pairs:2443};
-    const blind = report.text?.rows?.find(row => String(row[0]).includes("BLIND test, first look")) || ["Blind first-look",.946,.829,.571,.861];
+    const auc=Number.isFinite(Number(report.models?.["Gradient boosting (tuned)"]))?Number(report.models["Gradient boosting (tuned)"]):null,base=Number.isFinite(Number(report.models?.["Rule formula (original)"]))?Number(report.models["Rule formula (original)"]):null;
+    const setup = report.setup || {};
+    const blind = report.text?.rows?.find(row => String(row[0]).includes("BLIND test, first look")) || null;
     const publicData = status.public_data || {}, sources = Array.isArray(publicData.sources) ? publicData.sources : [];
     const sourceRows = sources.map(x => `<div class="rq"><div><b>${esc(x.name || "Public dataset")}</b><br><small class="mu">${esc(x.license || "Licence not reported")}</small></div><b>${Number(x.records || 0).toLocaleString()}</b></div>`).join("");
     app.innerHTML = `<div class="lab-head"><div><h2>AI Lab</h2><p class="mu">Model health and measured benchmark results. Test Lab remains separate for personal taste learning.</p></div><a class="btn g" href="#taste">Open Test Lab</a></div>
       <section class="pan ai-health"><div class="vb"><div><b>Live engine status</b><p class="mu" id="ai-health-label">${esc(status.label || "Checking model status…")}</p></div><span class="ver">${esc(status.engine || "unknown")}</span></div><div class="tiles"><div class="tile"><b>${status.engine === "python" ? "Online" : "Fallback"}</b><small>Inference engine</small></div><div class="tile"><b>${Number(status.n_real || 0).toLocaleString()}</b><small>Real interaction labels</small></div><div class="tile"><b>${status.trained_at ? new Date(status.trained_at).toLocaleDateString() : "—"}</b><small>Last model training</small></div></div><p class="mu"><small>${status.engine === "python" ? "Python ML service is responding." : "Python ML service is not currently responding; the app is using its local rules fallback. Start the AI service to enable learned matching and Taste Lab."}</small></p></section>
       <section class="pan"><div class="vb"><div><h3>Public training data</h3><p class="mu"><small>Only verified CC0/public-domain sources are ingested.</small></p></div><span class="ver">${sources.length ? "Sources recorded" : "Not yet fetched"}</span></div>${sourceRows || '<p class="mu">No approved external datasets are recorded in this model build. Run <code>npm run ai:train:public</code> on a machine with internet access to fetch the CC0 occupation dictionary and Civil Comments sample.</p>'}<div class="tiles"><div class="tile"><b>${Number(publicData.occupation_titles || 0).toLocaleString()}</b><small>Occupation title records</small></div><div class="tile"><b>${Number(publicData.moderation_examples || 0).toLocaleString()}</b><small>Moderation text examples</small></div></div></section>
       <h3>Measured model performance</h3><p class="mu"><small>Offline evaluation on a user-disjoint synthetic test set — not a claim of accuracy on real roommate outcomes.</small></p>
-      <div class="tiles ai-metrics"><div class="tile t-hi"><b>${(auc*100).toFixed(2)}%</b><small>Compatibility AUC</small></div><div class="tile"><b>${(base*100).toFixed(2)}%</b><small>Original rules AUC</small></div><div class="tile"><b>${(Number(report.calibration?.ece ?? .0187)*100).toFixed(2)}%</b><small>Calibration error (ECE)</small></div><div class="tile"><b>${Number(setup.test_pairs || 2443).toLocaleString()}</b><small>Held-out test pairs</small></div><div class="tile"><b>${(Number(report.ranking?.ndcg5?.mutual ?? .9902)*100).toFixed(2)}%</b><small>Two-way ranking NDCG@5</small></div><div class="tile"><b>${(Number(report.occupation_unseen_titles ?? .9948)*100).toFixed(2)}%</b><small>Unseen job-title accuracy</small></div></div>
-      <section class="pan"><h3>Free-text extraction benchmark</h3><div class="tiles"><div class="tile"><b>${(Number(blind[4])*100).toFixed(1)}%</b><small>First-look blind overall</small></div><div class="tile"><b>${(Number(blind[1])*100).toFixed(1)}%</b><small>Occupation detection</small></div><div class="tile"><b>${(Number(blind[2])*100).toFixed(1)}%</b><small>Lifestyle detection</small></div><div class="tile"><b>${(Number(blind[3])*100).toFixed(1)}%</b><small>Habit detection</small></div></div><p class="mu"><small>Blind set: 37 descriptions, scored once before fixes. The later 98.7% result is excluded because that set was used to fix errors and is no longer independent.</small></p></section>
+      <div class="tiles ai-metrics"><div class="tile t-hi"><b>${auc===null?"—":(auc*100).toFixed(2)+"%"}</b><small>Compatibility AUC</small></div><div class="tile"><b>${base===null?"—":(base*100).toFixed(2)+"%"}</b><small>Original rules AUC</small></div><div class="tile"><b>${Number.isFinite(Number(report.calibration?.ece))?(Number(report.calibration.ece)*100).toFixed(2)+"%":"—"}</b><small>Calibration error (ECE)</small></div><div class="tile"><b>${setup.test_pairs!=null?Number(setup.test_pairs).toLocaleString():"—"}</b><small>Held-out test pairs</small></div><div class="tile"><b>${Number.isFinite(Number(report.ranking?.ndcg5?.mutual))?(Number(report.ranking.ndcg5.mutual)*100).toFixed(2)+"%":"—"}</b><small>Two-way ranking NDCG@5</small></div><div class="tile"><b>${Number.isFinite(Number(report.occupation_unseen_titles))?(Number(report.occupation_unseen_titles)*100).toFixed(2)+"%":"—"}</b><small>Unseen job-title accuracy</small></div></div>
+      <section class="pan"><h3>Free-text extraction benchmark</h3><div class="tiles"><div class="tile"><b>${blind?(Number(blind[4])*100).toFixed(1)+"%":"—"}</b><small>First-look blind overall</small></div><div class="tile"><b>${blind?(Number(blind[1])*100).toFixed(1)+"%":"—"}</b><small>Occupation detection</small></div><div class="tile"><b>${blind?(Number(blind[2])*100).toFixed(1)+"%":"—"}</b><small>Lifestyle detection</small></div><div class="tile"><b>${blind?(Number(blind[3])*100).toFixed(1)+"%":"—"}</b><small>Habit detection</small></div></div><p class="mu"><small>Blind set: 37 descriptions, scored once before fixes. The later 98.7% result is excluded because that set was used to fix errors and is no longer independent.</small></p></section>
 `;
   },
 
   async taste() {
-    app.innerHTML = `<div class="lab-head"><div><h2>Test Lab</h2><p class="mu">Teach the AI what you like in a roommate. Say whether you could live with each made-up person. It learns your personal taste, picks the next profile it is least sure about, and reorders Discover for you.</p></div>${me.isAdmin ? '<a class="btn g" href="#ai-lab">Open AI Lab</a>' : ""}</div>
+    app.innerHTML = `<div class="lab-head"><div><h2>Test Lab</h2><p class="mu">Teach RoomieMatch your preferences by rating made-up examples. Your answers tune your personal suggestions and the order of Discover profiles.</p></div>${me.isAdmin ? '<a class="btn g" href="#ai-lab">Open AI Lab</a>' : ""}</div>
     <div class="cols"><section class="pan" id="tl-card">${sk(1)}</section><section class="pan" id="tl-learn"><p class="mu">Loading...</p></section></div>
     <section class="pan rm-interest-panel" id="rm-interest-panel"><h3 style="margin-top:0">Your roommate interests</h3><p class="mu">Add interests that describe your lifestyle and the kind of home you enjoy. These stay private to your account.</p><form id="rm-interest-form" class="row"><input name="interest" maxlength="32" placeholder="e.g. Gaming, cooking, hiking" aria-label="Add an interest"><button>Add interest</button></form><div id="rm-interest-tags" class="rm-interest-tags"></div><small class="mu" id="rm-interest-help">Up to 12 interests, 32 characters each.</small></section>`;
     try { paintLearn(await api("/taste/state")); } catch (e) { $("#tl-learn").innerHTML = `<p class="bad">${esc(e.message)}</p>`; $("#tl-card").innerHTML = ""; return; }
@@ -189,22 +192,28 @@ async function tasteLoad() {
     box.innerHTML = `<div class="top">${avatar(e)}<div><b>${esc(e.name)}, ${e.age}</b><br><small class="mu">${esc(e.city || "")} · ${e.role === "host" ? "Offering" : "Looking for"} a ${TYPE[e.type].toLowerCase()} · ${e.beds} bed · ${money(e.min)}-${money(e.max)}</small></div></div>
     <p style="margin:12px 0 4px">${chips(e.tags || [])}</p><div>${chipsHtml(chipsOf(e))}</div><p class="mu">${esc(e.bio || "")}</p>
     <div class="tl-actions"><button class="g" data-act="tl" data-a="0">Not for me</button><button data-act="tl" data-a="1">I could live with them</button></div>
-    <small class="mu">A made-up profile for training. The AI chose it because it is ${r.mode === "random" ? "random" : "the one it is least sure how you would feel about"}.</small>`;
+    <small class="mu">A made-up profile for training. The matcher selected this example because it is ${r.mode === "random" ? "random" : "the one it is least sure how you would feel about"}.</small>`;
     replay(box, "rm-view-enter");
   } catch (err) { box.innerHTML = `<p class="bad">${esc(err.message)}</p>`; }
 }
 function paintLearn(s) {
   const box = $("#tl-learn"); if (!box) return;
-  box.innerHTML = `<h3 style="margin-top:0">What the AI has learned</h3><div class="mt"><i style="width:${Math.min(100, (s.n / 20) * 100)}%"></i></div>
+  box.innerHTML = `<h3 style="margin-top:0">What the matcher has learned about your preferences</h3><div class="mt"><i style="width:${Math.min(100, (s.n / 20) * 100)}%"></i></div>
   <p class="mu"><small>${s.n} answers. ${s.n >= 6 ? "Your taste now reorders Discover." : "Answer " + (6 - s.n) + " more to switch on personal ranking."}</small></p>
-  ${s.n ? `<p class="mu"><small>Before seeing each answer, the AI guessed right ${Math.round(s.accuracy * 100)}% of the time.</small></p>` : ""}
+  ${s.n ? `<p class="mu"><small>Before seeing each answer, the matcher guessed right ${Math.round(s.accuracy * 100)}% of the time.</small></p>` : ""}
   ${s.explain && s.explain.length ? `<ul class="learn">${s.explain.map(x => `<li><b>${esc(x.label)}</b> <span class="mu">${x.effect}</span></li>`).join("")}</ul>` : '<p class="mu">Answer a few profiles to begin.</p>'}
   ${s.n ? '<button class="g sm" data-act="tl-reset">Start over</button>' : ""}`;
 }
+function publicListingCard(o){
+ const fmt=v=>{try{return new Intl.NumberFormat(undefined,{style:"currency",currency:o.currency||"PKR",maximumFractionDigits:0}).format(Number(v)||0);}catch{return (o.currency||"PKR")+" "+Number(v||0).toLocaleString();}};
+ const price=Number(o.min)||Number(o.max)?fmt(o.min)+" – "+fmt(o.max)+" / month":"Price not provided";
+ const role=o.role==="host"?"Offering a place":"Seeking a place";
+ return '<article class="card rm-public-card" data-go="u/'+Number(o.id)+'" role="link" tabindex="0" aria-label="View '+role.toLowerCase()+' listing in '+esc(o.city||"unspecified city")+'"><div class="cb" style="--h:248"><div class="cover-initials">RM</div><span class="rm-public-lock">Sign in for details</span></div><div class="ch"><div class="card-person-meta"><b>Roommate listing</b><span class="card-role '+(o.role==="host"?"is-host":"is-seeker")+'">'+role+'</span><small class="mu">'+esc(o.city||"City not provided")+'</small></div></div><div class="body"><div class="facts"><span>'+esc(price)+'</span></div><small class="mu">Full profile requires Google sign-in.</small></div><div class="ca"><small class="mu">View details</small></div></article>';
+}
 async function load() {
-  const q = new URLSearchParams(Object.entries(F).filter(([, v]) => v)), g = $("#g");
-  try { const L = await api((me?"/people?":"/public/people?") + q); if ($("#g")) { $("#g").innerHTML = L.map(card).join("") || '<div class="empty"><b>No one fits those filters</b><p class="mu">Clear a filter or raise your budget.</p></div>'; staggerElements($("#g")); } }
-  catch (e) { if (g) g.innerHTML = `<p class="bad">${esc(e.message)}</p>`; }
+ const q=new URLSearchParams(Object.entries(F).filter(([k,v])=>v&&((me)||["city","role","sort"].includes(k))));const g=$("#g");
+ try{const L=await api((me?"/people?":"/public/people?")+q);if($("#g")){$("#g").innerHTML=(me?L.map(card):L.map(publicListingCard)).join("")||'<div class="empty"><b>No public listings yet</b><p class="mu">Try another city or check back soon.</p></div>';staggerElements($("#g"));}}
+ catch(e){if(g)g.innerHTML='<p class="bad">'+esc(e.message)+'</p>';}
 }
 async function convoList(id) {
   convos = await api("/messages");
@@ -229,7 +238,7 @@ async function suggestFor(text) { // smart replies: the ML intent model reads th
 }
 
 function show() {
-  const S = [...document.querySelectorAll("[data-s]")]; S.forEach((s, i) => (s.hidden = i !== step)); if (S[step]) replay(S[step], "rm-step-in");
+  const S = [...document.querySelectorAll("[data-s]")]; S.forEach((s, i) => (s.hidden = i !== step)); const consent=$("#pf")?.elements.termsAccepted;if(consent)consent.required=step===STEPS-1;if (S[step]) replay(S[step], "rm-step-in");
   $("#pg").style.width = ((step + 1) / STEPS) * 100 + "%"; $("#stp").textContent = `Step ${step + 1} of ${STEPS}: ${S[step].querySelector("h3").textContent}`;
   $("#sv").hidden = step < STEPS - 1; $("[data-act=next]").hidden = step >= STEPS - 1; $("[data-act=back]").style.visibility = step ? "visible" : "hidden";
   if (step === 1) { loadPlaces(); paintCurrencyLabels(); priceNow(); }
@@ -241,7 +250,7 @@ function read(f) {
   ["name", "gender", "phone", "city", "country", "bio", "role", "type", "movein", "stay", "profession", "area", "anchor"].forEach(k => (m[k] = d.get(k) || ""));
   m.age = n("age") || 22; ["min", "max", "beds"].forEach(k => (m[k] = n(k)));
   ["smoke", "pets", "wfh", "veg", "nosmoke", "nopets", "furn"].forEach(k => (m[k] = d.get(k) ? 1 : 0));
-  TR.forEach(t => { m[t.k] = n(t.k) || 3; m.w[t.k] = n("w_" + t.k) || 3; }); return m;
+  TR.forEach(t => { m[t.k] = n(t.k) || 3; m.w[t.k] = n("w_" + t.k) || 3; });m.termsAccepted=d.get("termsAccepted")==="on";m.publicListing=d.get("publicListing")==="on";return m;
 }
 const setRadio = (f, n, v) => f.querySelectorAll(`input[name="${n}"]`).forEach(e => (e.checked = String(e.value) === String(v)));
 function paintPhoto() { const f = $("#pf"), box = $("#pp"); if (!f || !box) return; box.innerHTML = avatar({ name: f.elements.name.value || me.name, photo: photoNew === undefined ? me.photo : photoNew || "" }, "lg"); }
@@ -295,11 +304,11 @@ async function loadPlaces() { // areas and campuses/workplaces for the typed cit
   });
 }
 const VERDICT = { below: "below the typical range", fair: "in line with the market", above: "above the typical range" };
-async function priceNow() { // AI price check from the rent model
+async function priceNow() { // Indicative rent estimate from the rent model
   const f = $("#pf"), box = $("#pricebox"); if (!f || !box) return; const m = read(f); if (!m.city) { box.hidden = true; return; }
   try {
     const p = await api("/people/price", "POST", m);
-    box.hidden = false; box.innerHTML = `<b>AI price check</b><br><small>Typical ${(TYPE[m.type] || "place").toLowerCase()} in ${esc(m.city)}: <b>${money(p.low)}-${money(p.high)}</b> a month (median ${money(p.mid)}).${VERDICT[p.verdict] ? ` Your ${m.role === "host" ? "asking rent" : "budget"} is ${VERDICT[p.verdict]}.` : ""}${p.known_city === false ? " Rough estimate: little data for this city." : ""}</small>`;
+    box.hidden = false; box.innerHTML = `<b>Indicative rent estimate</b><br><small>Typical ${(TYPE[m.type] || "place").toLowerCase()} in ${esc(m.city)}: <b>${money(p.low)}-${money(p.high)}</b> a month (median ${money(p.mid)}).${VERDICT[p.verdict] ? ` Your ${m.role === "host" ? "asking rent" : "budget"} is ${VERDICT[p.verdict]}.` : ""}${p.known_city === false ? " Rough estimate: little data for this city." : ""}</small>`;
   } catch (e) { box.hidden = true; }
 }
 const priceHtml = o => { const p = o.price; return p ? `<div class="pricebox"><b>AI price check</b><br><small>Typical ${o.type} in ${esc(o.city || "this area")}: <b>${money(p.low)}-${money(p.high)}</b> a month (median ${money(p.mid)}).${VERDICT[p.verdict] ? ` This ${o.role === "host" ? "asking rent" : "budget"} is ${VERDICT[p.verdict]}.` : ""}${p.known_city === false ? " Rough estimate: little data for this city." : ""}</small></div>` : ""; };
@@ -309,7 +318,7 @@ function banner() {
   b.innerHTML = me && !me.verified ? `<div class="note vb"><span><b>Verify your email</b> to send requests and messages. We sent a link to ${esc(me.email || "your inbox")}.${devLink ? ` <a href="${esc(devLink)}">Dev mode: verify now</a>` : ""}</span><button class="g sm" data-act="resend">Resend email</button></div>` : "";
 }
 
-const reducedMotion = () => false;
+const reducedMotion = () => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 // Slow in, slow out: numbers ease up to their value instead of snapping.
 const easeInOut = t => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 function countUp(el, target, ms = 900) {
@@ -373,15 +382,19 @@ function go() {
 }
 
 addEventListener("hashchange", go);
+document.addEventListener("keydown",e=>{if(e.key!=="Enter"&&e.key!==" ")return;const card=e.target.closest?.(".rm-public-card[data-go]");if(card){e.preventDefault();location.hash="#"+card.dataset.go;}});
 document.addEventListener("change", e => { if (e.target?.name === "country") { paintCurrencyLabels(); priceNow(); } });
 document.addEventListener("click", async e => {
   const b = e.target.closest("[data-act]");
   if (!b) { const c = e.target.closest("[data-go]"); if (c) location.hash = c.dataset.go; return; }
   const a = b.dataset.act, id = b.dataset.id;
   try {
+    if(a==="cookie-dismiss"){try{localStorage.setItem("rm_cookie_notice_v1","1");}catch{}const n=$("#cookie-notice");if(n)n.hidden=true;return;}
     if (a === "edit-profile") { const editor = $("#profile-editor"); if (editor) { editor.hidden = false; b.closest(".profile-page-head")?.classList.add("editing"); editor.scrollIntoView({ behavior: "smooth", block: "start" }); } return; }
-     if(a==="public-login"){location.hash="";return;}
+     if(a==="public-login"){e.preventDefault();location.hash="#auth";return;}
     if (a === "mode") { e.preventDefault(); mode = b.dataset.m || (mode === "login" ? "signup" : "login"); return go(); }
+    if(a==="export-data"){const data=await api("/people/me/export");const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="roomiematch-data-"+new Date().toISOString().slice(0,10)+".json";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);toast("Your data export is ready.");return;}
+    if(a==="delete-account"){if(!confirm("Permanently delete your RoomieMatch account, profile, requests, messages and saved data? This cannot be undone."))return;if(!confirm("Final confirmation: delete this account and its personal data?"))return;await api("/people/me","DELETE");try{await api("/auth/logout","POST");}catch{}setToken(null);disconnect();me=null;B={req:0,msg:0};location.hash="";toast("Your account data has been deleted.");return go();}
     if (a === "out") { e.preventDefault(); try { await api("/auth/logout", "POST"); } catch {} setToken(null); disconnect(); me = null; B = { req: 0, msg: 0 }; location.hash = ""; return go(); }
     if (a === "resend") { const r = await api("/auth/resend", "POST"); devLink = r.devLink || devLink; banner(); return toast(r.already ? "Your email is already verified." : "Verification email sent."); }
     if (a === "sug") { const i = $("#mf").elements.text; i.value = b.dataset.t; i.focus(); return; }
@@ -390,7 +403,7 @@ document.addEventListener("click", async e => {
     if (a === "edit-msg") { const bubble = b.closest("[data-message-id]"), body = bubble?.querySelector(".msg-body"); if (!bubble || !body) return; const original = body.textContent; bubble.innerHTML = `<form class="msg-edit-form" data-mid="${id}" data-to="${route()[1]}"><textarea name="text" maxlength="1000" required>${esc(original)}</textarea><div><button class="sm">Save</button><button type="button" class="g sm" data-act="cancel-edit">Cancel</button></div></form>`; bubble.querySelector("textarea").focus(); return; }
     if (a === "cancel-edit") { return thread(+route()[1], true); }
     if (a === "delete-msg") { if (!confirm("Delete this message for everyone?")) return; await api(`/messages/${route()[1]}/${id}`, "DELETE"); await convoList(route()[1]); await thread(+route()[1], true); toast("Message deleted"); return; }
-    if (a === "tl") { b.disabled = true; const r = await api("/taste/answer", "POST", { example: tasteEx, answer: b.dataset.a === "1" }); me.taste_n = r.n; paintLearn(r); toast(r.agreed ? "The AI had guessed that." : "That surprised the AI. It learned from it."); return tasteLoad(); }
+    if (a === "tl") { b.disabled = true; const r = await api("/taste/answer", "POST", { example: tasteEx, answer: b.dataset.a === "1" }); me.taste_n = r.n; paintLearn(r); toast(r.agreed ? "The matcher predicted that." : "That surprised the matcher. Your preference was saved."); return tasteLoad(); }
     if (a === "tl-reset") { await api("/taste/reset", "POST"); me.taste_n = 0; toast("Taste Lab reset"); return go(); }
     if (a === "interest-remove") { const next=[...userInterests]; next.splice(Number(id),1); await saveInterests(next); return; }
     if (a === "photo") return $("#pf-file").click();
@@ -429,7 +442,7 @@ document.addEventListener("submit", async e => {
     if (f.id === "google-profile") { const d=Object.fromEntries(new FormData(f)); await googleSignIn(pendingGoogleCredential,d); return; }
     if (f.id === "rm-interest-form") { const v=f.elements.interest.value.trim(); if(!v)return; if(userInterests.length>=12)return toast("You can add up to 12 interests.",true); if(userInterests.some(x=>x.toLowerCase()===v.toLowerCase()))return toast("That interest is already on your list.",true); await saveInterests([...userInterests,v]); f.reset(); return toast("Interest saved."); }
     if (f.id === "rf") { await api("/auth/reset", "POST", { token: f.dataset.token, password: f.elements.password.value }); toast("Password updated. Please log in."); setToken(null); disconnect(); me = null; mode = "login"; location.hash = ""; return go(); }
-    if (f.id === "pf") { if (step < STEPS - 1) { step++; return show(); } const body = read(f); if (photoNew !== undefined) body.photo = photoNew || ""; me = { ...me, ...await api("/people/me", "PUT", body) }; photoNew = undefined; toast("Profile saved"); if (me.isAdmin) { location.replace("/admin.html"); return; } return to("profile"); }
+    if (f.id === "pf") { if (step < STEPS - 1) { step++; return show(); } const body=read(f);if(!body.termsAccepted){$("#err").textContent="Accept the Terms and Conditions before saving.";return;}if(photoNew!==undefined)body.photo=photoNew||"";me={...me,...await api("/people/me","PUT",body)};photoNew=undefined;toast("Profile saved");if(me.isAdmin){location.replace("/admin.html");return;}return to("profile"); }
     if (f.id === "mf") { const i = f.elements.text, t = f.dataset.to; const r = await api("/messages/" + t, "POST", { text: i.value }); i.value = ""; if (r.warning) toast(r.warning); await convoList(t); await thread(+t, true); }
     if (f.classList.contains("msg-edit-form")) { const t = f.dataset.to, mid = f.dataset.mid; const r = await api(`/messages/${t}/${mid}`, "PUT", { text: f.elements.text.value }); if (r.warning) toast(r.warning); await convoList(t); await thread(+t, true); toast("Message updated"); }
   } catch (x) { if (err) { err.style.color = ""; err.textContent = x.message; } if (f.matches?.(".auth, .wiz")) replay(f, "rm-shake"); toast(x.message, true); }
@@ -447,6 +460,7 @@ onEvent(async e => { // live events from the WebSocket
   if (e.type === "accepted" || e.type === "declined") { toast(e.type === "accepted" ? `${e.by.name} accepted your request. You can message them now.` : `${e.by.name} declined your request.`); badges(); if (p === "requests" || (p === "u" && +a === e.by.id)) go(); }
 });
 paintTheme(); paintSidebarToggle();
+try{if(localStorage.getItem("rm_cookie_notice_v1")!=="1"&&$("#cookie-notice"))$("#cookie-notice").hidden=false;}catch{}
 setInterval(() => { if (me) badges(); }, 10000);
 const preStart = performance.now();
 let preloaderDone = false;
@@ -479,7 +493,7 @@ setTimeout(finishPreloader, 3500);
   if (token()) {
     try {
       me = await api("/auth/me");
-      if (me?.isAdmin && validPhoneInput(me.phone)) { location.replace("/admin.html"); return; }
+      if (me?.isAdmin) { location.replace("/admin.html"); return; }
       if (!/^\+[1-9]\d{7,14}$/.test(String(me.phone||""))) location.hash = "#profile";
       await badges();
     } catch (e) { me = null; }
