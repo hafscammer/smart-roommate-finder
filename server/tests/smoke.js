@@ -36,7 +36,7 @@ fs.writeFileSync(process.env.DB_FILE, JSON.stringify({
 }));
 const store = require(root + "db");
 const kept = store.db.users.find(u => u.id === 2);
-if (store.db.users.length !== 2 || store.db.users.some(u => /@demo\\.test$/i.test(u.email)) ||
+if (store.db.users.length !== 2 || store.db.users.some(u => /@demo\.test$/i.test(u.email)) ||
     JSON.stringify(kept.saved) !== "[3]" || kept.blocked.length ||
     store.db.requests.length !== 1 || store.db.requests[0].id !== 5 ||
     store.db.messages.length !== 1 || store.db.messages[0].id !== 7 ||
