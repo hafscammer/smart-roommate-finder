@@ -33,6 +33,7 @@ const fixture = (id, name, gender, city, area, type = "room", beds = 1, furn = 0
   w: { sleep: 3, clean: 3, guests: 2, noise: 2 }, profession: "Student", area, anchor: "fsd-uaf",
   done: 1, verified: 1, saved: [], blocked: [], photo: ""
 });
+store.db.nextId = 6;
 store.db.users.push(
   fixture(1, "Test Roommate One", "woman", "Faisalabad", "fsd-madina-town"),
   fixture(2, "Test Roommate Two", "man", "Faisalabad", "fsd-d-ground"),
@@ -149,21 +150,24 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCA
     const contactId = reqs.incoming[0].user.id;
     let r = await call("messages", "POST", `/${contactId}`, { token: tk, body: { text: "Hi! When can I move in and what is the rent?" } }); eq(r.code, 201); ok(!r.body.warning);
     r = await call("messages", "POST", `/${contactId}`, { token: tk, body: { text: "send the deposit first by western union, no viewing needed" } }); eq(r.code, 400);
-    r = await call("messages", "POST", `/${sara}`, { token: tk, body: { text: "sure, call me on 0300 1234567" } }); eq(r.code, 201); ok(r.body.warning, "contact details trigger a safety warning");
+    r = await call("messages", "POST", `/${contactId}`, { token: tk, body: { text: "sure, call me on 0300 1234567" } }); eq(r.code, 201); ok(r.body.warning, "contact details trigger a safety warning");
     eq((await call("messages", "POST", "/4", { token: tk, body: { text: "hi" } })).code, 403, "not connected");
     eq(store.db.messages.filter(m => m.from === me.id && m.to === contactId).length, 2, "messages are stored without fabricated replies");
     const s = await call("messages", "POST", "/suggest", { token: tk, body: { text: "Hey, when can you move in?" } }); eq(s.body.intent, "ask_movein"); ok(s.body.suggestions.length === 3);
-    const editable = store.db.messages.find(m => m.from === me.id && m.to === sara && !m.deleted);
+    const editable = store.db.messages.find(m => m.from === me.id && m.to === contactId && !m.deleted);
     const edited = await call("messages", "PUT", `/${contactId}/${editable.id}`, { token: tk, body: { text: "Updated message text" } }); eq(edited.code, 200); eq(edited.body.text, "Updated message text"); ok(edited.body.edited);
-    const deleted = await call("messages", "DELETE", `/${sara}/${editable.id}`, { token: tk }); eq(deleted.code, 200); ok(store.db.messages.find(m => m.id === editable.id).deleted);
-    eq((await call("messages", "PUT", `/${sara}/${editable.id}`, { token: tk, body: { text: "Trying again" } })).code, 404, "deleted messages cannot be edited");
+    const deleted = await call("messages", "DELETE", `/${contactId}/${editable.id}`, { token: tk }); eq(deleted.code, 200); ok(store.db.messages.find(m => m.id === editable.id).deleted);
+    eq((await call("messages", "PUT", `/${contactId}/${editable.id}`, { token: tk, body: { text: "Trying again" } })).code, 404, "deleted messages cannot be edited");
     store.db.messages.forEach(m => { m.at = Date.now() - 1; });
-    eq((await call("messages", "GET", `/${sara}`, { token: tk })).code, 200); eq((await call("messages", "GET", "/unread", { token: tk })).body.n, 0);
+    eq((await call("messages", "GET", `/${contactId}`, { token: tk })).code, 200); eq((await call("messages", "GET", "/unread", { token: tk })).body.n, 0);
     const outgoing = await call("requests", "POST", "/", { token: tk, body: { to: 1 } }); eq(outgoing.code, 201);
   });
-  await t("demo user answers a request using their side of the score", async () => {
-    await sleep(4300); const r = (await call("requests", "GET", "/", { token: tk })).body.outgoing.find(q => q.user.id === 1);
-    ok(["accepted", "declined"].includes(r.status), "demo user decided: " + r.status); console.log("      Ayesha:", r.status, "(they would rate you", r.user.match.them + "%)");
+  await t("requests remain pending until the recipient responds", async () => {
+    const outgoing = (await call("requests", "GET", "/", { token: tk })).body.outgoing.find(q => q.user.id === 1);
+    eq(outgoing.status, "pending");
+    const recipientToken = JSON.stringify({ uid: 1, tv: 0 });
+    const response = await call("requests", "POST", `/${outgoing.id}/respond`, { token: recipientToken, body: { action: "accept" } });
+    eq(response.code, 200); eq(response.body.status, "accepted");
   });
   await t("admin retraining endpoint is protected and talks to the AI service", async () => {
     eq((await call("admin", "POST", "/retrain", { token: tk })).code, 403);
