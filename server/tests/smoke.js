@@ -25,6 +25,22 @@ Module._load = function (n, ...a) {
 const mount = n => require(root + "routes/" + n), R = { auth: mount("auth"), people: mount("people"), requests: mount("requests"), messages: mount("messages"), admin: mount("admin"), taste: mount("taste") };
 const store = require(root + "db"), ai = require(root + "services/ai"), rt = require(root + "services/realtime"), cfg = require(root + "config"), photos = require(root + "services/photos");
 
+// Isolated synthetic profiles for route tests; these are test fixtures, never application seed data.
+const fixture = (id, name, gender, city, area, type = "room", beds = 1, furn = 0) => ({
+  id, name, email: `fixture-${id}@example.test`, gender, age: 22, city, country: "PK",
+  min: 30000, max: 80000, sleep: 3, clean: 3, guests: 3, noise: 3, smoke: 0, pets: 0,
+  nosmoke: 0, nopets: 0, role: "seeker", type, beds, furn, bio: "Synthetic profile used only by automated tests.",
+  w: { sleep: 3, clean: 3, guests: 2, noise: 2 }, profession: "Student", area, anchor: "fsd-uaf",
+  done: 1, verified: 1, saved: [], blocked: [], photo: ""
+});
+store.db.users.push(
+  fixture(1, "Test Roommate One", "woman", "Faisalabad", "fsd-madina-town"),
+  fixture(2, "Test Roommate Two", "man", "Faisalabad", "fsd-d-ground"),
+  fixture(3, "Test Fixture Noor", "woman", "Faisalabad", "fsd-peoples-colony"),
+  fixture(4, "Test Roommate Four", "woman", "Lahore", "lhr-gulberg", "flat", 2, 1),
+  fixture(5, "Test Roommate Five", "woman", "Faisalabad", "fsd-samanabad")
+);
+
 async function call(name, method, url, { body = {}, token, query = {} } = {}) {
   const r = R[name], req = { headers: token ? { authorization: "Bearer " + token } : {}, body, query, params: {}, ip: "10.0.0.1" };
   const res = { code: 200, status(c) { this.code = c; return this; }, json(o) { this.body = o; return this; } }, chain = [];
@@ -53,6 +69,11 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCA
     eq(r.code, 201); eq(r.body.user.verified, 0); ok(r.body.devLink && r.body.devLink.includes("#verify/")); tk = r.body.token; me = r.body.user; verifyToken = r.body.devLink.split("#verify/")[1];
     eq((await call("auth", "POST", "/signup", { body: { name: "Dup", gender: "woman", email: "t@x.com", password: "Passw0rd1" } })).code, 409);
     eq((await call("auth", "POST", "/signup", { body: { name: "Weak", email: "w@x.com", password: "short" } })).code, 400);
+    store.db.requests.push(
+      { id: store.id(), from: 5, to: me.id, status: "pending", at: Date.now() },
+      { id: store.id(), from: 4, to: me.id, status: "pending", at: Date.now() + 1 }
+    );
+    store.save();
   });
   await t("unverified users cannot send requests or messages; verifying unlocks them", async () => {
     eq((await call("requests", "POST", "/", { token: tk, body: { to: 1 } })).code, 403);
@@ -86,7 +107,7 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCA
   await t("discover: two-way scores, commute distance, filters, price check", async () => {
     let r = await call("people", "GET", "/", { token: tk }); eq(r.code, 200); eq(r.body.length, 4); ok(r.body.every(o => o.gender === "woman"), "only same-gender profiles are suggested");
     eq((await call("requests", "POST", "/", { token: tk, body: { to: 2 } })).code, 403, "cross-gender requests are rejected"); ok(r.body.every(o => o.tags.length <= 2), "at most two tags per profile");
-    const noor = r.body.find(o => o.name === "Noor"); ok(noor.match.you != null && noor.match.them != null, "mutual score parts"); ok(noor.match.commute_km != null || noor.match.area_km != null, "distance present");
+    const noor = r.body.find(o => o.name === "Test Fixture Noor"); ok(noor.match.you != null && noor.match.them != null, "mutual score parts"); ok(noor.match.commute_km != null || noor.match.area_km != null, "distance present");
     console.log("      ranking:", r.body.map(o => `${o.name}:${o.match.block || o.match.s}`).join(" "), "| engine:", noor.match.engine);
     r = await call("people", "GET", "/", { token: tk, query: { type: "flat", beds: "2", furn: "1" } }); ok(r.body.every(o => o.type === "flat" && o.beds === 2 && o.furn === 1));
     const h = await call("people", "GET", "/3", { token: tk }); ok(h.body.price && h.body.price.low <= h.body.price.mid && h.body.price.mid <= h.body.price.high, "price band"); ok(["below", "fair", "above"].includes(h.body.price.verdict));
@@ -125,15 +146,15 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCA
   await t("requests and chat: moderation, smart replies, read receipts", async () => {
     const reqs = (await call("requests", "GET", "/", { token: tk })).body; eq(reqs.incoming.length, 2);
     eq((await call("requests", "POST", `/${reqs.incoming[0].id}/respond`, { token: tk, body: { action: "accept" } })).code, 200);
-    const sara = reqs.incoming[0].user.id;
-    let r = await call("messages", "POST", `/${sara}`, { token: tk, body: { text: "Hi! When can I move in and what is the rent?" } }); eq(r.code, 201); ok(!r.body.warning);
-    r = await call("messages", "POST", `/${sara}`, { token: tk, body: { text: "send the deposit first by western union, no viewing needed" } }); eq(r.code, 400);
+    const contactId = reqs.incoming[0].user.id;
+    let r = await call("messages", "POST", `/${contactId}`, { token: tk, body: { text: "Hi! When can I move in and what is the rent?" } }); eq(r.code, 201); ok(!r.body.warning);
+    r = await call("messages", "POST", `/${contactId}`, { token: tk, body: { text: "send the deposit first by western union, no viewing needed" } }); eq(r.code, 400);
     r = await call("messages", "POST", `/${sara}`, { token: tk, body: { text: "sure, call me on 0300 1234567" } }); eq(r.code, 201); ok(r.body.warning, "contact details trigger a safety warning");
     eq((await call("messages", "POST", "/4", { token: tk, body: { text: "hi" } })).code, 403, "not connected");
-    ok(!store.db.messages.some(m => m.from === sara), "demo users do not auto-reply to messages (DEMO_AUTOREPLY is off)");
+    eq(store.db.messages.filter(m => m.from === me.id && m.to === contactId).length, 2, "messages are stored without fabricated replies");
     const s = await call("messages", "POST", "/suggest", { token: tk, body: { text: "Hey, when can you move in?" } }); eq(s.body.intent, "ask_movein"); ok(s.body.suggestions.length === 3);
     const editable = store.db.messages.find(m => m.from === me.id && m.to === sara && !m.deleted);
-    const edited = await call("messages", "PUT", `/${sara}/${editable.id}`, { token: tk, body: { text: "Updated message text" } }); eq(edited.code, 200); eq(edited.body.text, "Updated message text"); ok(edited.body.edited);
+    const edited = await call("messages", "PUT", `/${contactId}/${editable.id}`, { token: tk, body: { text: "Updated message text" } }); eq(edited.code, 200); eq(edited.body.text, "Updated message text"); ok(edited.body.edited);
     const deleted = await call("messages", "DELETE", `/${sara}/${editable.id}`, { token: tk }); eq(deleted.code, 200); ok(store.db.messages.find(m => m.id === editable.id).deleted);
     eq((await call("messages", "PUT", `/${sara}/${editable.id}`, { token: tk, body: { text: "Trying again" } })).code, 404, "deleted messages cannot be edited");
     store.db.messages.forEach(m => { m.at = Date.now() - 1; });
