@@ -1,7 +1,8 @@
 import bcrypt from "bcryptjs";
 import {currencyForCountry} from "./currency.js";
 const enc = new TextEncoder();
-const json = (data,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"no-store"}});
+const json = (data,status=200,extra={})=>Response.json(data,{status,headers:{"Cache-Control":"no-store",...extra}});
+const sessionJson=(data,token)=>json(data,200,{"Set-Cookie":`rm_session=${token}; Path=/; Max-Age=604800; HttpOnly; Secure; SameSite=Lax`});
 const b64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");
 const unb64 = s => Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")+"===".slice((s.length+3)%4)),c=>c.charCodeAt(0));
 const hex = b => [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
@@ -17,7 +18,7 @@ export function publicUser(row){const p=JSON.parse(row.data_json||"{}");if(p.gen
 const adminEmails=env=>String(env?.ADMIN_EMAILS||"").split(",").map(x=>x.trim().toLowerCase()).filter(Boolean);
 const roleUser=(row,env)=>({...publicUser(row),phone:JSON.parse(row.data_json||"{}").phone||"",phoneVerified:false,isAdmin:adminEmails(env).includes(String(row.email||"").toLowerCase())});
 export function publicProfile(row){const p=publicUser(row);delete p.email;delete p.saved;delete p.blocked;delete p.interests;return p;}
-export async function authenticate(request,env){const token=(request.headers.get("authorization")||"").replace(/^Bearer\s+/i,"");const p=await verifyToken(token,env.JWT_SECRET);if(!p?.uid)return null;const row=await env.roomiematch_db.prepare("SELECT id,email,token_version,data_json FROM users WHERE id=?").bind(p.uid).first();if(!row||Number(row.token_version||0)!==Number(p.tv||0))return null;return row;}
+export async function authenticate(request,env){const cookie=request.headers.get("cookie")||"",token=cookie.split(";").map(x=>x.trim()).find(x=>x.startsWith("rm_session="))?.slice("rm_session=".length)||"";const p=await verifyToken(token,env.JWT_SECRET);if(!p?.uid)return null;const row=await env.roomiematch_db.prepare("SELECT id,email,token_version,data_json FROM users WHERE id=?").bind(p.uid).first();if(!row||Number(row.token_version||0)!==Number(p.tv||0))return null;return row;}
 const pwOk=p=>typeof p==="string"&&p.length>=15&&p.length<=128&&new TextEncoder().encode(p).length<=1024;
 let limitsReady=false;
 async function rateLimit(db,request,key,max,windowMs){if(!limitsReady){await db.prepare("CREATE TABLE IF NOT EXISTS auth_limits (bucket TEXT PRIMARY KEY, count INTEGER NOT NULL, reset_at INTEGER NOT NULL)").run();limitsReady=true;}const ip=request.headers.get("cf-connecting-ip")||"unknown",raw=`${ip}:${key}`,digest=await crypto.subtle.digest("SHA-256",enc.encode(raw)),bucket=hex(digest),now=Date.now(),row=await db.prepare("SELECT count,reset_at FROM auth_limits WHERE bucket=?").bind(bucket).first();if(!row||Number(row.reset_at)<=now){await db.prepare("INSERT INTO auth_limits(bucket,count,reset_at) VALUES(?,1,?) ON CONFLICT(bucket) DO UPDATE SET count=1,reset_at=excluded.reset_at").bind(bucket,now+windowMs).run();return true;}if(Number(row.count)>=max)return false;await db.prepare("UPDATE auth_limits SET count=count+1 WHERE bucket=?").bind(bucket).run();return true;}
@@ -39,7 +40,7 @@ export async function handleAuth(request,env,path){const db=env.roomiematch_db,m
    const u=await db.prepare("SELECT id,email,pass_hash,token_version,data_json FROM users WHERE lower(email)=? LIMIT 1").bind(email).first();
    if(!u?.pass_hash||!await verifyPassword(password,u.pass_hash))return json(generic,401);
    const token=await signToken({uid:u.id,tv:Number(u.token_version||0)},env.JWT_SECRET);
-   return json({token,user:roleUser(u,env)});
+   return sessionJson({user:roleUser(u,env)},token);
   }
   const u=await db.prepare("SELECT id,email,pass_hash,token_version,data_json FROM users WHERE lower(email)=? LIMIT 1").bind(email).first();
   if(!u?.pass_hash||!await verifyPassword(password,u.pass_hash))return json(generic,401);
@@ -90,6 +91,7 @@ export async function handleAuth(request,env,path){const db=env.roomiematch_db,m
   const token=await signToken({uid:u.id,tv:Number(u.token_version||0)},env.JWT_SECRET);
   return json({token,user:roleUser(u,env)});
  }
+ if(path==="/api/auth/logout"&&method==="POST")return json({success:true},200,{"Set-Cookie":"rm_session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax"});
  if(path==="/api/auth/me"&&method==="GET"){const u=await authenticate(request,env);return u?json(roleUser(u,env)):json({error:"Please log in again."},401);}
  if(["/api/auth/login","/api/auth/signup","/api/auth/forgot","/api/auth/reset","/api/auth/verify","/api/auth/resend","/api/auth/admin-login","/api/auth/admin-password"].includes(path)&&method==="POST")return json({error:"Email/password authentication has been replaced by Google sign-in."},410);
 
