@@ -22,8 +22,31 @@ Module._load = function (n, ...a) {
   if (n === "@aws-sdk/client-s3") return { S3Client: class { async send(c) { s3calls.push(c); } }, PutObjectCommand: class { constructor(a) { this.t = "put"; this.a = a; } }, DeleteObjectCommand: class { constructor(a) { this.t = "del"; this.a = a; } } };
   return orig.call(this, n, ...a);
 };
+// Exercise the one-time cleanup against a temporary legacy database before mounting routes.
+fs.writeFileSync(process.env.DB_FILE, JSON.stringify({
+  users: [
+    { id: 1, email: "legacy@demo.test", name: "Legacy demo account" },
+    { id: 2, email: "kept@example.test", name: "Kept user", saved: [1, 3], blocked: [1] },
+    { id: 3, email: "other@example.test", name: "Other user", saved: [], blocked: [] }
+  ],
+  requests: [{ id: 4, from: 1, to: 2 }, { id: 5, from: 2, to: 3 }],
+  messages: [{ id: 6, from: 1, to: 2 }, { id: 7, from: 2, to: 3 }],
+  reports: [{ id: 8, by: 2, target: 1 }, { id: 9, by: 2, target: 3 }],
+  nextId: 10
+}));
+const store = require(root + "db");
+const kept = store.db.users.find(u => u.id === 2);
+if (store.db.users.length !== 2 || store.db.users.some(u => /@demo\\.test$/i.test(u.email)) ||
+    JSON.stringify(kept.saved) !== "[3]" || kept.blocked.length ||
+    store.db.requests.length !== 1 || store.db.requests[0].id !== 5 ||
+    store.db.messages.length !== 1 || store.db.messages[0].id !== 7 ||
+    store.db.reports.length !== 1 || store.db.reports[0].id !== 9) {
+  throw new Error("Legacy demo-account cleanup did not preserve only real-user records.");
+}
+store.db.users = []; store.db.requests = []; store.db.messages = []; store.db.reports = []; store.db.nextId = 1; store.save();
+
 const mount = n => require(root + "routes/" + n), R = { auth: mount("auth"), people: mount("people"), requests: mount("requests"), messages: mount("messages"), admin: mount("admin"), taste: mount("taste") };
-const store = require(root + "db"), ai = require(root + "services/ai"), rt = require(root + "services/realtime"), cfg = require(root + "config"), photos = require(root + "services/photos");
+const ai = require(root + "services/ai"), rt = require(root + "services/realtime"), cfg = require(root + "config"), photos = require(root + "services/photos");
 
 // Isolated synthetic profiles for route tests; these are test fixtures, never application seed data.
 const fixture = (id, name, gender, city, area, type = "room", beds = 1, furn = 0) => ({
