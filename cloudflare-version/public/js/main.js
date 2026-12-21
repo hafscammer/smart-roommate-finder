@@ -432,10 +432,10 @@ document.addEventListener("submit", async e => {
   e.preventDefault(); const f = e.target, err = $("#err");
   try {
     if (f.id === "google-profile") { const d=Object.fromEntries(new FormData(f)); await googleSignIn(pendingGoogleCredential,d); return; }
-    if (f.id === "manual-admin-form") {
-      const button=f.querySelector("button");button.disabled=true;button.textContent="Signing in…";
-      try{const result=await api("/auth/admin-login","POST",{email:f.elements.email.value.trim(),password:f.elements.password.value});setToken(result.token);me=result.user;location.replace("/admin.html");}
-      catch(error){$("#manual-admin-error").textContent=error.message;button.disabled=false;button.textContent="Sign in";}
+    if (f.id === "manual-login-form") {
+      const button=f.querySelector("button[type=submit]");button.disabled=true;button.textContent="Signing in…";
+      try{const result=await api("/auth/password-login","POST",{email:f.elements.email.value.trim(),password:f.elements.password.value,turnstileToken});setToken(result.token);me=result.user;if(me?.isAdmin){location.replace("/admin.html");return;}connect();await badges();if(!validPhoneInput(me.phone))to("profile");else to(me.done?"home":"profile");}
+      catch(error){$("#manual-login-error").textContent=error.message;button.disabled=false;button.textContent="Sign in";}
       return;
     }
     if (f.id === "rm-interest-form") { const v=f.elements.interest.value.trim(); if(!v)return; if(userInterests.length>=12)return toast("You can add up to 12 interests.",true); if(userInterests.some(x=>x.toLowerCase()===v.toLowerCase()))return toast("That interest is already on your list.",true); await saveInterests([...userInterests,v]); f.reset(); return toast("Interest saved."); }
