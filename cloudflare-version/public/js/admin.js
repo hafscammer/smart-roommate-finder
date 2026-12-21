@@ -1,4 +1,5 @@
-import { api, token, setToken } from "./api.js";\nimport { registerAdminExtras } from "./admin-extra.js";
+import { api, token, setToken } from "./api.js";
+import { registerAdminExtras } from "./admin-extra.js";
 const $ = s => document.querySelector(s);
 const app = $("#admin-app");
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -99,7 +100,8 @@ async function auditLog(){
  app.innerHTML=pageHeading("ACCOUNTABILITY","Admin audit log","Recent administrative actions. Entries are retained for up to 180 days.")
   +`<section class="panel">${table(["Time","Administrator","Action","Target","Details"],body,"No admin actions recorded yet.")}</section>`;
 }
-const views = {overview,users,reports,audit:auditLog,"ai-lab":aiLab};\nregisterAdminExtras({views,api,toast,render:tab=>render(tab),pageHeading,table,metric,number,esc,$});
+const views = {overview,users,reports,audit:auditLog,"ai-lab":aiLab};
+registerAdminExtras({views,api,toast,render:tab=>render(tab),pageHeading,table,metric,number,esc,$});
 document.addEventListener("click",async event=>{
  const action=event.target.closest("[data-admin-action]");
  if(action){
