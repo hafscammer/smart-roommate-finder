@@ -1,5 +1,5 @@
 import {handleAuth,authenticate,signToken,verifyToken,jsonResponse as json} from "./auth.js";
-import {handlePeople} from "./people.js";
+import {handlePeople,handlePublicPeople} from "./people.js";
 import {handleRequests} from "./requests.js";
 import {handleMessages} from "./messages.js";
 import {handleTaste} from "./taste.js";
@@ -34,6 +34,7 @@ async function retrainPython(env){
 export default {async fetch(request,env){const url=new URL(request.url),path=url.pathname;try{
  if(path==="/api/health")return withHeaders(json({status:"ok",service:"RoomieMatch Cloudflare API",version:"3.3.0-cf.0",database:"D1",ai:(await aiStatus(env)).label}));
  if(path.startsWith("/api/auth/"))return withHeaders(await handleAuth(request,env,path));
+ if(path.startsWith("/api/public/people")&&request.method==="GET")return withHeaders(await handlePublicPeople(request,env,path));
  if(path==="/api/places"&&request.method==="GET")return withHeaders(json(forCity(url.searchParams.get("city"))));
  if(path==="/api/ai/status"&&request.method==="GET")return withHeaders(json(await aiStatus(env)));
  if(path==="/api/ws/ticket"&&request.method==="POST"){const user=await authenticate(request,env);if(!user)return withHeaders(json({error:"Please log in again."},401));if(!validPhone(JSON.parse(user.data_json||"{}").phone))return withHeaders(json({error:"Add a valid mobile number to your profile before continuing.",code:"PHONE_REQUIRED"},403));const ticket=await signToken({uid:user.id,scope:"ws",nonce:crypto.randomUUID()},env.JWT_SECRET,30);return withHeaders(json({ticket}));}
