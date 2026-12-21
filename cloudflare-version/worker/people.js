@@ -3,6 +3,7 @@ import {publicUser,publicProfile,jsonResponse as json} from "./auth.js";
 import {enrich,match,topTags,tags,extract,rent,moderate,analyzeWithFallback,extractWithFallback,tagsWithFallback,rentWithFallback,moderateWithFallback} from "./ai.js";
 import * as places from "./places.js";
 const TTL=14*86400000;
+const TERMS_VERSION="2026-12-21";
 const nf=()=>json({error:"Profile not found."},404);
 const adminEmailSet=env=>new Set(String(env?.ADMIN_EMAILS||"").split(",").map(x=>x.trim().toLowerCase()).filter(Boolean));
 const isAdminAccount=(env,email)=>adminEmailSet(env).has(String(email||"").toLowerCase());
@@ -35,9 +36,19 @@ export async function handlePeople(request,env,path,authRow){const db=env.roomie
    const out=await decorate(me,rows,requests,feedback,env),sort=q.get("sort")||"match";out.sort(sort==="budget"?(a,b)=>usdValue(a,"min")-usdValue(b,"min"):sort==="new"?(a,b)=>b.id-a.id:(a,b)=>(b.match.rank??b.match.s)-(a.match.rank??a.match.s));return json(out);
   }
   if(path==="/api/people/me"&&method==="PUT"){
-   const p=JSON.parse(authRow.data_json),b=body;if(typeof b.bio==="string"&&b.bio.trim()){const m=await moderateWithFallback(env,b.bio);if(m.action!=="allow")return json({error:m.label==="contact"?"Please remove phone numbers, e-mails and social handles from your description. Chat inside RoomieMatch first.":"Your description contains content that is not allowed."},400);}
+   const p=JSON.parse(authRow.data_json),b=body;if(b.termsAccepted!==true)return json({error:"You must accept the current Terms and public profile disclosure before saving."},400);p.termsVersion=TERMS_VERSION;p.termsAcceptedAt=p.termsVersion===TERMS_VERSION&&p.termsAcceptedAt?p.termsAcceptedAt:new Date().toISOString();p.publicListing=b.publicListing===true;if(typeof b.bio==="string"&&b.bio.trim()){const m=await moderateWithFallback(env,b.bio);if(m.action!=="allow")return json({error:m.label==="contact"?"Please remove phone numbers, e-mails and social handles from your description. Chat inside RoomieMatch first.":"Your description contains content that is not allowed."},400);}
    if(typeof b.photo==="string"){if(b.photo==="")p.photo="";else{const m=/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(b.photo);if(!m)return json({error:"Unsupported image. Use JPG, PNG or WebP."},400);let bin;try{bin=Uint8Array.from(atob(m[2]),c=>c.charCodeAt(0));}catch{return json({error:"Invalid image data."},400);}if(bin.length>307200)return json({error:"Image is too large (max 300 KB)."},400);const valid=m[1]==="jpeg"?bin[0]===255&&bin[1]===216:m[1]==="png"?bin[0]===137&&bin[1]===80&&bin[2]===78&&bin[3]===71:String.fromCharCode(...bin.slice(0,4))==="RIFF"&&String.fromCharCode(...bin.slice(8,12))==="WEBP";if(!valid)return json({error:"That file is not a valid image."},400);p.photo=b.photo;}}
    for(const k of ["name","city","bio"])if(typeof b[k]==="string")p[k]=b[k].trim().slice(0,k==="bio"?500:60);if(typeof b.phone==="string"){const phone=b.phone.trim();if(!validPhone(phone))return json({error:"Enter a valid international phone number, including + and country code (for example +923001234567)."},400);const duplicate=await db.prepare("SELECT id FROM users WHERE json_extract(data_json,'$.phone')=? AND id<>? LIMIT 1").bind(phone,authRow.id).first();if(duplicate)return json({error:"That phone number is already associated with another RoomieMatch account."},409);p.phone=phone;p.phoneVerified=false;}for(const k of ["min","max"])if(Number.isFinite(Number(b[k]))&&b[k]!=="")p[k]=Math.max(0,Number(b[k]));if(typeof b.country==="string")p.country=b.country.slice(0,60);p.currency=currencyForCountry(p.country||"Pakistan");for(const k of ["min","max"])p[k+"_usd"]=await toUSD(p[k],p.currency);if(b.gender!=null){const gender=b.gender==="woman"?"female":b.gender==="man"?"male":b.gender;if(!["male","female"].includes(gender))return json({error:"Gender must be Male or Female."},400);p.gender=gender;}if(["any","male","female"].includes(b.gender_preference))p.gender_preference=b.gender_preference;else if(b.gender_preference==="")p.gender_preference="any";if(b.gender_preference_custom!=null)p.gender_preference_custom=!!b.gender_preference_custom;if(b.age!=null)p.age=clamp(b.age,18,99,22);if(b.beds!=null)p.beds=clamp(b.beds,1,10,1);for(const k of ["sleep","clean","guests","noise"]){if(b[k]!=null)p[k]=clamp(b[k],1,5,3);if(b.w?.[k]!=null)p.w[k]=clamp(b.w[k],1,5,3);}for(const k of ["smoke","pets","nosmoke","nopets","furn","wfh","veg"])if(b[k]!=null)p[k]=b[k]?1:0;if(["host","seeker"].includes(b.role))p.role=b.role;if(["room","flat","house","studio"].includes(b.type))p.type=b.type;if(typeof b.movein==="string"&&(b.movein===""||/^\d{4}-\d{2}-\d{2}$/.test(b.movein)))p.movein=b.movein;if(["3","6","12"].includes(String(b.stay)))p.stay=String(b.stay);if(typeof b.profession==="string")p.profession=b.profession.trim().slice(0,40);for(const k of ["area","anchor"])if(typeof b[k]==="string"&&places.valid(b[k]))p[k]=b[k];p.done=1;await saveProfile(db,authRow,p);return json({...p,email:authRow.email});
+  }
+  if(path==="/api/people/me"&&method==="DELETE"){
+   const id=Number(authRow.id),minimal={name:"Deleted account",deleted:true,deletedAt:Date.now(),publicListing:false};
+   await db.batch([
+    db.prepare("DELETE FROM messages WHERE from_user=? OR to_user=?").bind(id,id),
+    db.prepare("DELETE FROM requests WHERE from_user=? OR to_user=?").bind(id,id),
+    db.prepare("DELETE FROM feedback WHERE by_user=? OR target_user=?").bind(id,id),
+    db.prepare("UPDATE users SET email=?,pass_hash='',token_version=COALESCE(token_version,0)+1,data_json=? WHERE id=?").bind("deleted+"+id+"@deleted.invalid",JSON.stringify(minimal),id)
+   ]);
+   return json({ok:true});
   }
   if(path==="/api/people/tags"&&method==="POST")return json((await tagsWithFallback(env,[body]))[0]||[]);
   if(path==="/api/people/extract"&&method==="POST")return json(await extractWithFallback(env,String(body.bio||"").slice(0,1000)));
@@ -55,26 +66,25 @@ export async function handlePeople(request,env,path,authRow){const db=env.roomie
 
 export async function handlePublicPeople(request,env,path){
  const db=env.roomiematch_db,url=new URL(request.url),q=url.searchParams;
+ if(/^\/api\/public\/people\/\d+$/.test(path))return json({error:"Sign in to view full roommate profiles."},401);
  const admins=adminEmailSet(env);
  const result=await db.prepare("SELECT id,email,data_json FROM users ORDER BY id DESC LIMIT 500").all();
- const candidates=(result.results||[]).filter(row=>!admins.has(String(row.email||"").toLowerCase())).map(row=>({row,profile:publicProfile(row)})).filter(x=>x.profile.done);
- const detail=path.match(/^\/api\/public\/people\/(\d+)$/);
- if(detail){
-  const found=candidates.find(x=>Number(x.row.id)===Number(detail[1]));
-  if(!found)return nf();
-  const profile=found.profile;
-  return json({...profile,publicView:true,tags:topTags(profile),match:{s:0,rank:0,block:""},rel:"",saved:false});
- }
+ const candidates=(result.results||[]).filter(row=>!admins.has(String(row.email||"").toLowerCase())).map(row=>({row,profile:publicProfile(row)})).filter(x=>x.profile.done&&x.profile.termsVersion===TERMS_VERSION&&x.profile.publicListing===true&&x.profile.suspended!==true&&x.profile.deleted!==true);
  let list=candidates.filter(({profile})=>{
   if(q.get("city")&&!String(profile.city||"").toLowerCase().includes(q.get("city").toLowerCase()))return false;
-  if(q.get("max")&&Number(profile.min||0)>Number(q.get("max")))return false;
-  if(q.get("type")&&profile.type!==q.get("type"))return false;
   if(q.get("role")&&profile.role!==q.get("role"))return false;
-  if(q.get("beds")&&(Number(q.get("beds"))>=3?Number(profile.beds)<3:Number(profile.beds)!==Number(q.get("beds"))))return false;
-  if(q.get("furn")&&Number(profile.furn)!==1)return false;
   return true;
- }).map(({profile})=>({...profile,publicView:true,tags:topTags(profile),match:{s:0,rank:0,block:""},rel:"",saved:false}));
+ }).map(({row,profile})=>({
+  id:Number(row.id),
+  role:profile.role==="host"?"host":"seeker",
+  city:String(profile.city||"").slice(0,60),
+  min:Number(profile.min||0),
+  max:Number(profile.max||0),
+  currency:String(profile.currency||"PKR").slice(0,4),
+  publicView:true
+ }));
  const sort=q.get("sort")||"new";
- list.sort(sort==="budget"?(a,b)=>Number(a.min||0)-Number(b.min||0):(a,b)=>Number(b.id)-Number(a.id));
- return json(list);
+ if(sort==="budget")list.sort((a,b)=>a.currency===b.currency?a.min-b.min:0);
+ else list.sort((a,b)=>b.id-a.id);
+ return json(list.slice(0,100));
 }
