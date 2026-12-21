@@ -27,12 +27,12 @@ const fill = (f, V) => [...f.elements].forEach(e => { if (!e.name) return; const
 const toast = (m, bad) => { const t = $("#toast"); t.textContent = m; t.style.background = bad ? "var(--bad)" : ""; t.style.color = bad ? "#fff" : ""; t.classList.add("show"); t.classList.toggle("is-bad", !!bad); replay(t, "rm-toast-pop"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 3000); };
 const to = t => (location.hash === "#" + t ? go() : (location.hash = t));
 const time = ts => new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-const route = () => { const [p, a] = (location.hash.slice(1) || "home").split("/"); if (p === "verify" || p === "reset") return [p, a]; return [me ? (views[p] && p !== "auth" ? p : "home") : "auth", a]; };
+const route = () => { const [raw, a] = (location.hash.slice(1) || "home").split("/"); if (raw === "verify" || raw === "reset") return [raw, a]; const p = raw === "ai-lab" && !me?.isAdmin ? "taste" : raw; return [me ? (views[p] && p !== "auth" ? p : "home") : "auth", a]; };
 
 function nav() {
   if (!me) { side.innerHTML = ""; return; }
-  const [p] = route(), L = [["home", "Home", "home"], ["discover", "Discover", "search"], ["requests", "Requests", "bell", B.req], ["chat", "Messages", "chat", B.msg], ["taste", "Test Lab", "flask-conical"], ["profile", "My profile", "user"]];
-  side.innerHTML = `<div class="topbar-inner"><a class="logo" href="#home">RoomieMatch</a><nav class="topnav" aria-label="Main navigation">${L.map(([h, l, i, n]) => `<a class="nl ${p === h || (h === "discover" && p === "u") ? "on" : ""}" href="#${h}" title="${esc(l)}" aria-label="${esc(l)}">${ic(i)}<span>${l}</span>${n ? `<em class="bd">${n}</em>` : ""}</a>`).join("")}</nav><div class="topbar-actions"><a class="top-upload" href="#profile">Edit profile</a><a class="top-user" href="#profile" title="My profile">${avatar(me, "sm")}<span>${esc(me.name.split(" ")[0])}</span></a></div></div>`;
+  const [p] = route(), L = [["home", "Home", "home"], ["discover", "Discover", "search"], ["requests", "Requests", "bell", B.req], ["chat", "Messages", "chat", B.msg], ["taste", "Test Lab", "flask-conical"], ["profile", "My profile", "user"]]; if (me.isAdmin) L.push(["admin", "Admin", "shield"]);
+  side.innerHTML = `<div class="topbar-inner"><a class="logo" href="#home">RoomieMatch</a><nav class="topnav" aria-label="Main navigation">${L.map(([h, l, i, n]) => `<a class="nl ${p === h || (h === "discover" && p === "u") ? "on" : ""}" href="${h === "admin" ? "/admin.html" : "#" + h}" title="${esc(l)}" aria-label="${esc(l)}">${ic(i)}<span>${l}</span>${n ? `<em class="bd">${n}</em>` : ""}</a>`).join("")}</nav><div class="topbar-actions"><a class="top-upload" href="#profile">Edit profile</a><a class="top-user" href="#profile" title="My profile">${avatar(me, "sm")}<span>${esc(me.name.split(" ")[0])}</span></a></div></div>`;
   paintSidebarToggle();
 }
 async function badges() {
