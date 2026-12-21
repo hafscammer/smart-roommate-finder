@@ -11,7 +11,8 @@ This is a separate Cloudflare Workers + D1 conversion. It does not modify the or
 - Places lookup and distance calculations.
 - Profile photo validation; new photo data URLs are stored in the user's D1 `data_json` (300 KB limit). Existing `/photos/*` files are served from `public/photos`.
 - Basic rule-based moderation and smart-reply suggestions.
-- Honest AI status: this Worker does **not** load the Python scikit-learn `.joblib` models or run Python inference locally. Feedback is retained in D1; optional retraining can be delegated to a separately configured Python service.\n- Role-aware administration: `ADMIN_EMAILS` grants the Admin Dashboard and AI Lab to allowlisted accounts. Test Lab remains available to all signed-in users and supports up to 12 private interests per account. Admin overview, user directory, and reports are read-only in this release.
+- Honest AI status: this Worker does **not** load the Python scikit-learn `.joblib` models or run Python inference locally. Feedback is retained in D1; optional retraining can be delegated to a separately configured Python service.
+- Role-aware administration: `ADMIN_EMAILS` grants the Admin Dashboard and AI Lab to allowlisted accounts. Test Lab remains available to all signed-in users and supports up to 12 private interests per account. Admin overview, user directory, and reports are read-only in this release.
 
 ## Admin roles and public demo
 
