@@ -7,6 +7,7 @@ import {forCity} from "./places.js";
 import {aiStatus} from "./ai.js";
 export {RoomHub} from "./hub.js";
 const maskPhone=value=>{const n=String(value||"");return n.length>8?n.slice(0,6)+"•".repeat(Math.max(3,n.length-8))+n.slice(-2):n?"••••":"";};
+const validPhone=value=>/^\\+[1-9]\\d{7,14}$/.test(String(value||"").trim());
 const security={"X-Content-Type-Options":"nosniff","Referrer-Policy":"same-origin","X-Frame-Options":"DENY","Permissions-Policy":"camera=(), microphone=(), geolocation=()"};
 function withHeaders(response){const h=new Headers(response.headers);for(const [k,v] of Object.entries(security))h.set(k,v);return new Response(response.body,{status:response.status,statusText:response.statusText,headers:h});}
 async function retrainPython(env){
@@ -35,9 +36,9 @@ export default {async fetch(request,env){const url=new URL(request.url),path=url
  if(path.startsWith("/api/auth/"))return withHeaders(await handleAuth(request,env,path));
  if(path==="/api/places"&&request.method==="GET")return withHeaders(json(forCity(url.searchParams.get("city"))));
  if(path==="/api/ai/status"&&request.method==="GET")return withHeaders(json(await aiStatus(env)));
- if(path==="/api/ws/ticket"&&request.method==="POST"){const user=await authenticate(request,env);if(!user)return withHeaders(json({error:"Please log in again."},401));if(!JSON.parse(user.data_json||"{}").phone)return withHeaders(json({error:"Add a valid mobile number to your profile before continuing.",code:"PHONE_REQUIRED"},403));const ticket=await signToken({uid:user.id,scope:"ws",nonce:crypto.randomUUID()},env.JWT_SECRET,30);return withHeaders(json({ticket}));}
+ if(path==="/api/ws/ticket"&&request.method==="POST"){const user=await authenticate(request,env);if(!user)return withHeaders(json({error:"Please log in again."},401));if(!validPhone(JSON.parse(user.data_json||"{}").phone))return withHeaders(json({error:"Add a valid mobile number to your profile before continuing.",code:"PHONE_REQUIRED"},403));const ticket=await signToken({uid:user.id,scope:"ws",nonce:crypto.randomUUID()},env.JWT_SECRET,30);return withHeaders(json({ticket}));}
  if(path==="/ws"){const ticket=url.searchParams.get("ticket"),p=await verifyToken(ticket||"",env.JWT_SECRET);if(!p||p.scope!=="ws"||!p.uid)return new Response("Unauthorized",{status:401});const stub=env.ROOM_HUB.get(env.ROOM_HUB.idFromName("roomiematch-global"));const headers=new Headers(request.headers);headers.set("x-user-id",String(p.uid));headers.set("x-ticket-id",String(p.nonce||""));return stub.fetch("https://hub.internal/connect",{headers});}
- if(path.startsWith("/api/")){const user=await authenticate(request,env);if(!user)return withHeaders(json({error:"Please log in again."},401));if(!JSON.parse(user.data_json||"{}").phone&&path!=="/api/people/me")return withHeaders(json({error:"Add a valid mobile number to your profile before continuing.",code:"PHONE_REQUIRED"},403));let response;
+ if(path.startsWith("/api/")){const user=await authenticate(request,env);if(!user)return withHeaders(json({error:"Please log in again."},401));if(!validPhone(JSON.parse(user.data_json||"{}").phone)&&path!=="/api/people/me")return withHeaders(json({error:"Add a valid mobile number to your profile before continuing.",code:"PHONE_REQUIRED"},403));let response;
   if(path.startsWith("/api/taste"))response=await handleTaste(request,env,path,user);
   else if(path.startsWith("/api/people"))response=await handlePeople(request,env,path,user);
   else if(path.startsWith("/api/requests"))response=await handleRequests(request,env,path,user);
