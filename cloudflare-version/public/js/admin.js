@@ -112,7 +112,7 @@ async function boot() {
     return;
   }
   if (!currentUser.isAdmin) {
-    app.innerHTML = '<div class="error-state">This account does not have administrator access. Sign in with an allowlisted administrator account.</div>';
+    app.innerHTML = '<div class="error-state">This account does not have administrator access. Sign in with an administrator account.</div>';
     return;
   }
   $("#identity-email").textContent = currentUser.email || "Administrator";
