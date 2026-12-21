@@ -84,7 +84,7 @@ export async function handlePublicPeople(request,env,path){
   publicView:true
  }));
  const sort=q.get("sort")||"new";
- if(sort==="budget")list.sort((a,b)=>a.currency===b.currency?a.min-b.min:0);
+ if(sort==="budget"&&new Set(list.map(x=>x.currency)).size===1)list.sort((a,b)=>a.min-b.min);
  else list.sort((a,b)=>b.id-a.id);
  return json(list.slice(0,100));
 }
