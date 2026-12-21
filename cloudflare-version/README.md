@@ -22,12 +22,12 @@ This is a separate Cloudflare Workers + D1 conversion. It does not modify the or
 - Configure the deployed Worker secret with `npx wrangler secret put ADMIN_EMAILS` and enter one or more comma-separated account emails. This server-side allowlist is the only source of admin privileges.
 - Allowlisted users see the Admin Dashboard and AI Lab. Other signed-in users are redirected away from AI Lab.
 - Test Lab is available to all signed-in users. Their interests are saved inside their own D1 user profile and are excluded from public profile responses.
-- Before sharing the demo publicly, configure `RESEND_API_KEY` and `MAIL_FROM` so verification and password-reset links are delivered by email. Without a mail provider the Worker may return development links; do not expose those flows publicly.
+- Google OAuth + Turnstile are now required for Cloudflare authentication. See `docs/google-oauth-turnstile-setup.md`; do not deploy until all required Worker secrets are configured.
 - This feature adds no D1 schema migration and does not require the demo-account cleanup migration. It does not seed demo accounts or modify existing user rows.
 
 ## Deliberate limitations
 
-- SMTP email is not configured by default. Configure `RESEND_API_KEY` and `MAIL_FROM` for email delivery. Without a mail provider, authentication may return development links; do not expose that configuration as a production service.
+- Google OAuth and Turnstile configuration are required. Email/password login, signup, reset, and email verification are disabled in the Cloudflare Worker.
 - The Worker cannot train Python models itself. The optional admin retraining endpoint only works when a separate Python AI service and its service/admin tokens are configured.
 - This Cloudflare conversion is not a security-reviewed production deployment. It includes D1-backed account/IP rate limits and account lockout, but add edge-level abuse controls, a proper email provider, privacy/data export/deletion, and operational monitoring before public use.
 - Durable Objects and D1 have finite free quotas. Stay within Cloudflare's current free allowances; do not enable paid billing unless you explicitly choose to.
