@@ -70,26 +70,26 @@ async function aiLab() {
   const publicData = status.public_data || {};
   const sources = Array.isArray(publicData.sources) ? publicData.sources : [];
   const sourceRows = sources.map(s => `<div class="source-row"><span><b>${esc(s.name || "Public dataset")}</b><small>${esc(s.license || "Licence not reported")}</small></span><b>${number(s.records)}</b></div>`).join("");
-  const auc = Number(models["Gradient boosting (tuned)"] ?? .9453);
-  const baseline = Number(models["Rule formula (original)"] ?? .889);
-  const blind = report.text?.rows?.find(row => String(row[0]).includes("BLIND test, first look")) || ["Blind first-look",.946,.829,.571,.861];
+  const auc = Number.isFinite(Number(models["Gradient boosting (tuned)"])) ? Number(models["Gradient boosting (tuned)"]) : null;
+  const baseline = Number.isFinite(Number(models["Rule formula (original)"])) ? Number(models["Rule formula (original)"]) : null;
+  const blind = report.text?.rows?.find(row => String(row[0]).includes("BLIND test, first look")) || null;
   const engineOnline = status.engine === "python";
   app.innerHTML = pageHeading("MODEL INTELLIGENCE","AI Lab","Monitor inference health, training data and measured model performance.")
     + `<section class="panel"><div class="ai-status"><div><span class="eyebrow">LIVE INFERENCE ENGINE</span><h2>${engineOnline ? "Python ML service online" : "Rule-based fallback active"}</h2><p class="subtle">${esc(status.label || "Engine status unavailable")}</p></div><span class="status-pill">${esc(status.engine || "UNKNOWN").toUpperCase()}</span></div><div class="ai-tiles">
       <div class="ai-tile"><b>${engineOnline ? "Online" : "Fallback"}</b><small>Inference engine</small></div>
       <div class="ai-tile"><b>${number(status.n_real)}</b><small>Real interaction labels</small></div>
       <div class="ai-tile"><b>${status.trained_at ? esc(new Date(status.trained_at).toLocaleDateString()) : "—"}</b><small>Last model training</small></div>
-      <div class="ai-tile"><b>${number(setup.test_pairs || 2443)}</b><small>Held-out test pairs</small></div>
+      <div class="ai-tile"><b>${number(setup.test_pairs)}</b><small>Held-out test pairs</small></div>
     </div><p class="subtle" style="margin-top:13px">${engineOnline ? "The Python service is responding to inference requests." : "The Worker does not execute Python models. It currently uses its rule-based fallback; learned inference requires the separately hosted Python service."}</p></section>
     <section class="panel"><div class="panel-heading"><div><h2>Model evaluation</h2><p class="subtle">Offline evaluation results; not a guarantee of real-world roommate outcomes.</p></div><span class="status-pill">BENCHMARKS</span></div><div class="ai-tiles">
-      <div class="ai-tile"><b>${(auc*100).toFixed(2)}%</b><small>Compatibility AUC</small></div>
-      <div class="ai-tile"><b>${(baseline*100).toFixed(2)}%</b><small>Original rules AUC</small></div>
-      <div class="ai-tile"><b>${(Number(report.calibration?.ece ?? .0187)*100).toFixed(2)}%</b><small>Calibration error</small></div>
-      <div class="ai-tile"><b>${(Number(report.ranking?.ndcg5?.mutual ?? .9902)*100).toFixed(2)}%</b><small>Two-way ranking NDCG@5</small></div>
-      <div class="ai-tile"><b>${(Number(report.occupation_unseen_titles ?? .9948)*100).toFixed(2)}%</b><small>Unseen job-title accuracy</small></div>
-      <div class="ai-tile"><b>${(Number(blind[4])*100).toFixed(1)}%</b><small>Blind first-look overall</small></div>
-      <div class="ai-tile"><b>${(Number(blind[1])*100).toFixed(1)}%</b><small>Occupation detection</small></div>
-      <div class="ai-tile"><b>${(Number(blind[2])*100).toFixed(1)}%</b><small>Lifestyle detection</small></div>
+      <div class="ai-tile"><b>${auc===null?"—":(auc*100).toFixed(2)+"%"}</b><small>Compatibility AUC</small></div>
+      <div class="ai-tile"><b>${baseline===null?"—":(baseline*100).toFixed(2)+"%"}</b><small>Original rules AUC</small></div>
+      <div class="ai-tile"><b>${Number.isFinite(Number(report.calibration?.ece))?(Number(report.calibration.ece)*100).toFixed(2)+"%":"—"}</b><small>Calibration error</small></div>
+      <div class="ai-tile"><b>${Number.isFinite(Number(report.ranking?.ndcg5?.mutual))?(Number(report.ranking.ndcg5.mutual)*100).toFixed(2)+"%":"—"}</b><small>Two-way ranking NDCG@5</small></div>
+      <div class="ai-tile"><b>${Number.isFinite(Number(report.occupation_unseen_titles))?(Number(report.occupation_unseen_titles)*100).toFixed(2)+"%":"—"}</b><small>Unseen job-title accuracy</small></div>
+      <div class="ai-tile"><b>${blind?(Number(blind[4])*100).toFixed(1)+"%":"—"}</b><small>Blind first-look overall</small></div>
+      <div class="ai-tile"><b>${blind?(Number(blind[1])*100).toFixed(1)+"%":"—"}</b><small>Occupation detection</small></div>
+      <div class="ai-tile"><b>${blind?(Number(blind[2])*100).toFixed(1)+"%":"—"}</b><small>Lifestyle detection</small></div>
     </div><p class="subtle" style="margin-top:13px">Blind-set figures are from the first-look evaluation. Later results on the same set are excluded because that set informed fixes.</p></section>
     <section class="panel"><div class="panel-heading"><div><h2>Approved public training data</h2><p class="subtle">Only verified CC0/public-domain sources should be ingested.</p></div><span class="status-pill">${sources.length ? "SOURCES RECORDED" : "NO SOURCES"}</span></div>${sourceRows || '<p class="subtle">No approved external datasets are recorded in this model build.</p>'}<div class="ai-tiles"><div class="ai-tile"><b>${number(publicData.occupation_titles)}</b><small>Occupation title records</small></div><div class="ai-tile"><b>${number(publicData.moderation_examples)}</b><small>Moderation text examples</small></div></div></section>`;
 }
