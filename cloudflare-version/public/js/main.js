@@ -31,7 +31,7 @@ const route = () => { const [raw, a] = (location.hash.slice(1) || "home").split(
 
 function nav() {
   if (!me) { side.innerHTML = ""; return; }
-  const [p] = route(), L = [["home", "Home", "home"], ["discover", "Discover", "search"], ["requests", "Requests", "bell", B.req], ["chat", "Messages", "chat", B.msg], ["taste", "Test Lab", "flask-conical"], ["profile", "My profile", "user"]]; if (me.isAdmin) L.push(["admin", "Admin", "shield"]);
+  const [p] = route(), L = [["home", "Home", "home"], ["discover", "Discover", "search"], ["requests", "Requests", "bell", B.req], ["chat", "Messages", "chat", B.msg], ["taste", "Test Lab", "flask-conical"], ["profile", "My profile", "user"]];
   side.innerHTML = `<div class="topbar-inner"><a class="logo" href="#home">RoomieMatch</a><nav class="topnav" aria-label="Main navigation">${L.map(([h, l, i, n]) => `<a class="nl ${p === h || (h === "discover" && p === "u") ? "on" : ""}" href="${h === "admin" ? "/admin.html" : "#" + h}" title="${esc(l)}" aria-label="${esc(l)}">${ic(i)}<span>${l}</span>${n ? `<em class="bd">${n}</em>` : ""}</a>`).join("")}</nav><div class="topbar-actions"><a class="top-upload" href="#profile">Edit profile</a><a class="top-user" href="#profile" title="My profile">${avatar(me, "sm")}<span>${esc(me.name.split(" ")[0])}</span></a></div></div>`;
   paintSidebarToggle();
 }
@@ -419,7 +419,9 @@ document.addEventListener("submit", async e => {
     if (f.id === "af") {
       const d = Object.fromEntries(new FormData(f));
       if (mode === "forgot") { const r = await api("/auth/forgot", "POST", d); err.style.color = "var(--pr)"; err.innerHTML = "If that email has an account, a reset link is on its way." + (r.devLink ? ` <a href="${esc(r.devLink)}">Dev mode: open reset link</a>` : ""); return; }
-      const r = await api("/auth/" + mode, "POST", d); setToken(r.token); me = r.user; devLink = r.devLink || ""; connect(); await badges(); return to(me.done ? "home" : "profile");
+      const r = await api("/auth/" + mode, "POST", d); setToken(r.token); me = r.user;
+      if (me?.isAdmin) { location.replace("/admin.html"); return; }
+      devLink = r.devLink || ""; connect(); await badges(); return to(me.done ? "home" : "profile");
     }
     if (f.id === "rm-interest-form") { const v=f.elements.interest.value.trim(); if(!v)return; if(userInterests.length>=12)return toast("You can add up to 12 interests.",true); if(userInterests.some(x=>x.toLowerCase()===v.toLowerCase()))return toast("That interest is already on your list.",true); await saveInterests([...userInterests,v]); f.reset(); return toast("Interest saved."); }
     if (f.id === "rf") { await api("/auth/reset", "POST", { token: f.dataset.token, password: f.elements.password.value }); toast("Password updated. Please log in."); setToken(null); disconnect(); me = null; mode = "login"; location.hash = ""; return go(); }
@@ -470,7 +472,13 @@ async function finishPreloader() {
 }
 setTimeout(finishPreloader, 3500);
 (async () => {
-  if (token()) { try { me = await api("/auth/me"); await badges(); } catch (e) { me = null; } }
+  if (token()) {
+    try {
+      me = await api("/auth/me");
+      if (me?.isAdmin) { location.replace("/admin.html"); return; }
+      await badges();
+    } catch (e) { me = null; }
+  }
   if (me) connect();
   await go();
   finishPreloader();
