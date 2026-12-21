@@ -1,32 +1,46 @@
 // Data store: an in-memory working set persisted either to a JSON file (default) or to MongoDB (set MONGO_URL).
-const fs = require("fs"), path = require("path"), bcrypt = require("bcryptjs");
-const cfg = require("./config"), seed = require("./data/seed");
+const fs = require("fs");
+const cfg = require("./config");
 const file = cfg.dbFile;
 const db = { users: [], requests: [], messages: [], reports: [], nextId: 100 };
 let adapter = null;
 
-const seedUsers = () => seed.map(u => ({ ...u, email: u.name.toLowerCase() + "@demo.test", passHash: bcrypt.hashSync("Demo1234!", 10), fails: 0, lockUntil: 0, verified: 1 }));
-function migrate() { // bring older data files up to date
-  const sp = new Map(seed.map(s => [s.id, s]));
-  db.messages = db.messages || []; db.reports = db.reports || [];
+// Remove only accounts created in the reserved demo.test namespace, plus their dependent activity.
+// This also cleans existing JSON/Mongo databases when the application starts after upgrading.
+function removeDemoAccounts() {
+  const removed = new Set(db.users.filter(u => /@demo\.test$/i.test(String(u.email || ""))).map(u => Number(u.id)));
+  if (!removed.size) return;
+  db.users = db.users.filter(u => !removed.has(Number(u.id)));
+  db.requests = (db.requests || []).filter(q => !removed.has(Number(q.from)) && !removed.has(Number(q.to)));
+  db.messages = (db.messages || []).filter(m => !removed.has(Number(m.from)) && !removed.has(Number(m.to)));
+  db.reports = (db.reports || []).filter(r => !removed.has(Number(r.by)) && !removed.has(Number(r.target)));
   db.users.forEach(u => {
-    const s = sp.get(u.id) || {};
+    u.saved = (u.saved || []).filter(id => !removed.has(Number(id)));
+    u.blocked = (u.blocked || []).filter(id => !removed.has(Number(id)));
+  });
+  console.log(`[db] removed ${removed.size} legacy demo account(s) and related activity`);
+}
+
+function migrate() { // bring older real-user data files up to date
+  db.messages = db.messages || []; db.reports = db.reports || []; db.requests = db.requests || [];
+  db.users.forEach(u => {
     u.saved = u.saved || []; u.blocked = u.blocked || []; u.movein = u.movein || ""; u.stay = u.stay || "6";
-    if (u.done == null) u.done = u.id < 100 ? 1 : 0;
-    if (u.profession == null) u.profession = s.profession || "";
-    if (u.area == null) u.area = s.area || ""; if (u.anchor == null) u.anchor = s.anchor || "";
+    if (u.done == null) u.done = 0;
+    u.profession = u.profession || ""; u.area = u.area || ""; u.anchor = u.anchor || "";
     u.country = u.country || (/(london)/i.test(u.city || "") ? "GB" : /(toronto)/i.test(u.city || "") ? "CA" : "PK");
-    u.photo = u.photo || ""; if (!u.gender && s.gender) u.gender = s.gender; u.gender = u.gender || ""; u.tv = u.tv || 0; if (u.verified == null) u.verified = 1;
+    u.photo = u.photo || ""; u.gender = u.gender || ""; u.tv = u.tv || 0; if (u.verified == null) u.verified = 1;
   });
 }
-if (!cfg.mongoUrl) { // JSON mode loads synchronously so the app works as soon as it is required
-  if (fs.existsSync(file)) Object.assign(db, JSON.parse(fs.readFileSync(file, "utf8"))); else db.users = seedUsers();
+
+if (!cfg.mongoUrl) {
+  if (fs.existsSync(file)) Object.assign(db, JSON.parse(fs.readFileSync(file, "utf8")));
+  removeDemoAccounts();
   migrate();
 }
 async function init() {
   if (!cfg.mongoUrl) return save();
   adapter = await require("./store/mongo")(cfg.mongoUrl, cfg.mongoDb);
-  await adapter.load(db); if (!db.users.length) db.users = seedUsers(); migrate(); await adapter.flush(db);
+  await adapter.load(db); removeDemoAccounts(); migrate(); await adapter.flush(db);
   console.log("[db] connected to MongoDB:", cfg.mongoDb);
 }
 const save = () => { if (adapter) adapter.save(db); else fs.writeFileSync(file, JSON.stringify(db, null, 2)); };
@@ -37,6 +51,4 @@ const self = u => ({ ...pub(u), email: u.email, saved: u.saved, blocked: u.block
 const live = q => (q.status === "pending" && Date.now() - q.at > cfg.requestTtlMs ? "expired" : q.status);
 const pair = (q, a, b) => (q.from === a && q.to === b) || (q.from === b && q.to === a);
 const connected = (a, b) => db.requests.some(q => q.status === "accepted" && pair(q, a, b));
-// Safety net: demo users also answer lazily if the server restarted before their timer fired
-const settle = () => { const n = Date.now(); let c = 0; db.requests.forEach(q => { if (q.status === "pending" && q.resolveAt && q.resolveAt <= n) { q.status = q.resolveTo; c = 1; } }); if (c) save(); };
-module.exports = { db, init, save, close, id, pub, self, live, pair, connected, settle };
+module.exports = { db, init, save, close, id, pub, self, live, pair, connected };
