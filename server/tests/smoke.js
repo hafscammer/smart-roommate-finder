@@ -34,6 +34,7 @@ const fixture = (id, name, gender, city, area, type = "room", beds = 1, furn = 0
   done: 1, verified: 1, saved: [], blocked: [], photo: ""
 });
 store.db.nextId = 6;
+store.db.nextId = 6;
 store.db.users.push(
   fixture(1, "Test Roommate One", "woman", "Faisalabad", "fsd-madina-town"),
   fixture(2, "Test Roommate Two", "man", "Faisalabad", "fsd-d-ground"),
