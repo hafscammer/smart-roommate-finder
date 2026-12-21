@@ -60,7 +60,7 @@ store.db.nextId = 6;
 store.db.users.push(
   fixture(1, "Test Roommate One", "woman", "Faisalabad", "fsd-madina-town"),
   fixture(2, "Test Roommate Two", "man", "Faisalabad", "fsd-d-ground"),
-  fixture(3, "Test Fixture Noor", "woman", "Faisalabad", "fsd-peoples-colony"),
+  fixture(3, "Test Profile Three", "woman", "Faisalabad", "fsd-peoples-colony"),
   fixture(4, "Test Roommate Four", "woman", "Lahore", "lhr-gulberg", "flat", 2, 1),
   fixture(5, "Test Roommate Five", "woman", "Faisalabad", "fsd-samanabad")
 );
@@ -131,8 +131,8 @@ const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCA
   await t("discover: two-way scores, commute distance, filters, price check", async () => {
     let r = await call("people", "GET", "/", { token: tk }); eq(r.code, 200); eq(r.body.length, 4); ok(r.body.every(o => o.gender === "woman"), "only same-gender profiles are suggested");
     eq((await call("requests", "POST", "/", { token: tk, body: { to: 2 } })).code, 403, "cross-gender requests are rejected"); ok(r.body.every(o => o.tags.length <= 2), "at most two tags per profile");
-    const noor = r.body.find(o => o.name === "Test Fixture Noor"); ok(noor.match.you != null && noor.match.them != null, "mutual score parts"); ok(noor.match.commute_km != null || noor.match.area_km != null, "distance present");
-    console.log("      ranking:", r.body.map(o => `${o.name}:${o.match.block || o.match.s}`).join(" "), "| engine:", noor.match.engine);
+    const sampleProfile = r.body.find(o => o.name === "Test Profile Three"); ok(sampleProfile.match.you != null && sampleProfile.match.them != null, "mutual score parts"); ok(sampleProfile.match.commute_km != null || sampleProfile.match.area_km != null, "distance present");
+    console.log("      ranking:", r.body.map(o => `${o.name}:${o.match.block || o.match.s}`).join(" "), "| engine:", sampleProfile.match.engine);
     r = await call("people", "GET", "/", { token: tk, query: { type: "flat", beds: "2", furn: "1" } }); ok(r.body.every(o => o.type === "flat" && o.beds === 2 && o.furn === 1));
     const h = await call("people", "GET", "/3", { token: tk }); ok(h.body.price && h.body.price.low <= h.body.price.mid && h.body.price.mid <= h.body.price.high, "price band"); ok(["below", "fair", "above"].includes(h.body.price.verdict));
     const p = await call("people", "POST", "/price", { token: tk, body: { city: "London", type: "flat", beds: 2, furn: 1, min: 100, max: 120 } }); eq(p.body.verdict, "below");
