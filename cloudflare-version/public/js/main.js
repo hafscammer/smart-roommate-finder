@@ -34,7 +34,8 @@ const fill = (f, V) => [...f.elements].forEach(e => { if (!e.name) return; const
 const toast = (m, bad) => { const t = $("#toast"); t.textContent = m; t.style.background = bad ? "var(--bad)" : ""; t.style.color = bad ? "#fff" : ""; t.classList.add("show"); t.classList.toggle("is-bad", !!bad); replay(t, "rm-toast-pop"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 3000); };
 const to = t => (location.hash === "#" + t ? go() : (location.hash = t));
 const time = ts => new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-const route = () => { const [raw, a] = (location.hash.slice(1) || "home").split("/"); if (raw === "verify" || raw === "reset") return [raw, a]; if(!me&&["discover","u"].includes(raw))return [raw,a]; const p = raw === "ai-lab" && !me?.isAdmin ? "taste" : raw; return [me ? (views[p] && p !== "auth" ? p : "home") : "auth", a]; };
+const TERMS_VERSION="2026-12-21";
+const route = () => { const [raw,a]=(location.hash.slice(1)||(me?"home":"discover")).split("/");if(raw==="verify"||raw==="reset")return [raw,a];if(!me&&["discover","u","auth"].includes(raw))return [raw,a];if(me&&me.termsVersion!==TERMS_VERSION&&raw!=="profile")return ["profile",a];const p=raw==="ai-lab"&&!me?.isAdmin?"taste":raw;return [me?(views[p]&&p!=="auth"?p:"home"):(raw==="auth"?"auth":"discover"),a]; };
 
 function nav() {
   if (!me) { side.innerHTML = "<div class=\"topbar-inner\"><a class=\"logo\" href=\"/\">RoomieMatch</a><nav class=\"topnav\"><a class=\"nl\" href=\"#discover\">Discover</a><a class=\"nl\" href=\"#\" data-act=\"public-login\">Sign in</a></nav></div>";return; }
@@ -84,16 +85,18 @@ const views = {
   },
 
   discover() {
-    app.innerHTML = `<section class="page-cover discover-cover"><div class="cover-orb"></div><span class="eyebrow">THE ROOMIEMATCH COMMUNITY</span><h1>Meet your next<br>great housemate.</h1><p>Thoughtful matches based on lifestyle, budget and the way you like to live.</p><div class="cover-actions"><span class="cover-note">${ic("sparkles")} ${me ? "AI-ranked people, not random listings" : "Browse public roommate profiles"}</span></div></section><div class="section-heading discover-heading"><div><span class="eyebrow">EXPLORE PEOPLE</span><h2>Discover roommates</h2><p class="mu">${me ? "Suggestions and requests are limited to your selected gender group." : "Explore roommate profiles freely. Sign in only when you want to contact someone."}</p></div>${me ? '<a class="text-link" href="#taste">Tune your taste '+ic("sparkles")+'</a>' : '<a class="text-link" href="#">Sign in to connect</a>'}</div><form class="tools" id="fl">
-    <div class="row"><input name="city" placeholder="City" aria-label="City"><input name="max" type="number" placeholder="Max budget" aria-label="Max budget"><select name="sort" aria-label="Sort"><option value="match">Best match</option><option value="budget">Lowest budget</option><option value="new">Newest</option></select></div>
-    <div class="row"><span class="lb">Property</span>${seg("type", [["", "Any"], ...Object.entries(TYPE)])}<span class="lb">Bedrooms</span>${seg("beds", [["", "Any"], [1, "1"], [2, "2"], [3, "3+"]])}</div>
-    <div class="row"><span class="lb">Who</span>${seg("role", [["", "Everyone"], ["host", "Offering"], ["seeker", "Seeking"]])}${tog("furn", "Furnished")}${me ? tog("saved", "Saved only") : ""}</div></form><div class="grid" id="g">${sk(6)}</div>`;
+    app.innerHTML = '<section class="page-cover discover-cover"><div class="cover-orb"></div><span class="eyebrow">THE ROOMIEMATCH COMMUNITY</span><h1>Meet your next<br>great housemate.</h1><p>Thoughtful roommate listings with clear prices and locations.</p><div class="cover-actions"><span class="cover-note">' + ic("sparkles") + (me ? "Your private matching workspace" : "Browse public roommate listings") + '</span></div></section>' +
+      '<div class="section-heading discover-heading"><div><span class="eyebrow">EXPLORE PEOPLE</span><h2>Discover roommates</h2><p class="mu">' + (me ? "Full profiles and matching are available after sign-in." : "Browse limited listing cards. Sign in only when you want to view full details.") + '</p></div>' + (me ? '<a class="text-link" href="#taste">Tune your taste</a>' : '<a class="text-link" href="#auth">Sign in</a>') + '</div>' +
+      '<form class="tools" id="fl"><div class="row"><input name="city" placeholder="City" aria-label="City"><select name="sort" aria-label="Sort"><option value="new">Newest</option><option value="budget">Lowest price (same currency)</option>' + (me ? '<option value="match">Best match</option>' : '') + '</select></div>' +
+      (me ? '<div class="row"><span class="lb">Property</span>' + seg("type", [["", "Any"], ...Object.entries(TYPE)]) + '<span class="lb">Bedrooms</span>' + seg("beds", [["", "Any"], [1, "1"], [2, "2"], [3, "3+"]]) + '</div>' : '') +
+      '<div class="row"><span class="lb">Who</span>' + seg("role", [["", "Everyone"], ["host", "Offering"], ["seeker", "Seeking"]]) + (me ? tog("furn", "Furnished") : "") + '</div></form><div class="grid" id="g">' + sk(6) + '</div>';
     fill($("#fl"), F); return load();
   },
 
   async u(id) {
+    if(!me){app.innerHTML='<a href="#discover" class="mu">&larr; Back to Discover</a><section class="pan rm-public-gate"><span class="eyebrow">ROOMIEMATCH MEMBER</span><div class="rm-gate-blur" aria-hidden="true"><div></div><div></div><div></div></div><h2>Sign in to view this roommate profile</h2><p class="mu">Visitors can see only whether a member is offering or seeking, the listed price range and city. Full profile details require Google sign-in.</p><button class="primary" type="button" data-act="public-login">Continue with Google</button></section>';return;}
     app.innerHTML = sk(1);
-    const o = await api((me?"/people/":"/public/people/") + id), m = o.match||{s:0,rank:0,block:""};
+    const o = await api("/people/" + id), m = o.match||{s:0,rank:0,block:""};
     const act = { "": m.block ? '<button disabled>Not compatible</button>' : `<button data-act="conn" data-id="${o.id}">Send request</button>`, "pending-out": '<button disabled>Request sent</button>', "pending-in": '<a class="btn" href="#requests">Review their request</a>', accepted: `<a class="btn" href="#chat/${o.id}">Message</a>`, declined: '<button disabled>Declined</button>', expired: `<button data-act="conn" data-id="${o.id}">Send again</button>` }[o.rel];
     const facts = [["Property", TYPE[o.type]], ["Bedrooms", o.beds], ["Furnished", o.furn ? "Yes" : "No"], ["Budget", `${money(o.min)}-${money(o.max)}/mo`], ["Move-in", o.movein || "Flexible"], ["Stay", ST[o.stay] || "6 months"]];if(!me){app.innerHTML=`<a href='#discover' class='mu'>&larr; Back to discover</a><div class='hero'><div class='cb' style='--h:${hue(o.name)}'></div><div class='hd'>${avatar(o,'lg')}<div class='gr'><h2>${esc(o.name)}, ${o.age}</h2><span class='mu'>${esc(o.profession||'')} · ${esc(o.city||'No city yet')} · ${o.role==='host'?'Offering':'Looking for'} a ${TYPE[o.type].toLowerCase()}</span></div></div></div><div class='cols'><section class='pan'><h3>About</h3><p>${esc(o.bio||'No description yet.')}</p><div>${chips(o.tags)}</div><h3>Lifestyle</h3><div>${chipsHtml(chipsOf(o))}</div></section><section class='pan'><h3>Place and budget</h3><dl class='facts2'>${facts.map(([a,b])=>`<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl><p class='mu'>Sign in to view personalized compatibility and contact this person.</p><a class='btn' href='#'>Sign in to send a request</a></section></div>`;return;}
 
@@ -131,10 +134,10 @@ const views = {
       <details class="adj"><summary>Not quite right? Adjust manually</summary><div class="q"><b>Profession</b><input name="profession" maxlength="40" placeholder="e.g. Software developer"></div>${TR.map(t => `<div class="q"><b>${t.q}</b>${seg(t.k, t.o)}<small class="mu">How much does this matter to you?</small>${seg("w_" + t.k, IMP)}</div>`).join("")}
       <div class="q"><b>Habits</b><div class="seg">${tog("smoke", "I smoke")}${tog("pets", "I have pets")}${tog("wfh", "I work from home")}${tog("veg", "Vegetarian")}</div></div>
       <div class="q"><b>Dealbreakers</b><div class="seg">${tog("nosmoke", "No smokers")}${tog("nopets", "No pets")}</div></div></details>`)}
-    ${sec("Review", `<div id="rv"></div><div class="note"><b>AI tags (up to 2):</b> <span id="pt"></span></div><div class="err" id="err" role="status"></div>`)}
+    ${sec("Review", `<div id="rv"></div><div class="note"><b>AI tags (up to 2):</b> <span id="pt"></span></div><div class="rm-consent"><label><input type="checkbox" name="termsAccepted" required> I accept the <a href="/terms.html" target="_blank" rel="noopener">Terms &amp; Conditions</a> and <a href="/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</label><label><input type="checkbox" name="publicListing"> Publish my listing card publicly. Visitors can see only offering/seeking, my price range and city. Full profile details require sign-in.</label></div><div class="err" id="err" role="status"></div>`)}
     <div class="nav2"><button type="button" class="g" data-act="back">Back</button><div class="navr"><button type="button" data-act="next">Next</button><button id="sv" hidden>Save profile</button></div></div></form></div>
     <p class="profile-logout"><a href="#" data-act="out">Log out</a></p>`;
-    fill($("#pf"), { ...me, beds: Math.min(me.beds, 4), ...Object.fromEntries(TR.flatMap(t => [[t.k, snap(me[t.k])], ["w_" + t.k, snap(me.w[t.k])]])) }); show(); paintChips(); paintPhoto(); $("#sel-area").dataset.v = me.area || ""; $("#sel-anchor").dataset.v = me.anchor || ""; if ((me.bio || "").trim().length >= 8) extractNow(false); if (!validPhoneInput(me.phone)) { $("#profile-editor").hidden = false; $(".profile-page-head")?.classList.add("editing"); toast("Add a valid mobile number to continue using RoomieMatch."); }
+    fill($("#pf"), { ...me,termsAccepted:me.termsVersion===TERMS_VERSION,publicListing:me.publicListing===true,beds:Math.min(me.beds,4),...Object.fromEntries(TR.flatMap(t=>[[t.k,snap(me[t.k])],["w_"+t.k,snap(me.w[t.k])]])) }); show(); paintChips(); paintPhoto(); $("#sel-area").dataset.v = me.area || ""; $("#sel-anchor").dataset.v = me.anchor || ""; if ((me.bio || "").trim().length >= 8) extractNow(false); if (!validPhoneInput(me.phone)) { $("#profile-editor").hidden = false; $(".profile-page-head")?.classList.add("editing"); toast("Add a valid mobile number to continue using RoomieMatch."); }
   },
 
   async "ai-lab"() {
@@ -201,10 +204,16 @@ function paintLearn(s) {
   ${s.explain && s.explain.length ? `<ul class="learn">${s.explain.map(x => `<li><b>${esc(x.label)}</b> <span class="mu">${x.effect}</span></li>`).join("")}</ul>` : '<p class="mu">Answer a few profiles to begin.</p>'}
   ${s.n ? '<button class="g sm" data-act="tl-reset">Start over</button>' : ""}`;
 }
+function publicListingCard(o){
+ const fmt=v=>{try{return new Intl.NumberFormat(undefined,{style:"currency",currency:o.currency||"PKR",maximumFractionDigits:0}).format(Number(v)||0);}catch{return (o.currency||"PKR")+" "+Number(v||0).toLocaleString();}};
+ const price=Number(o.min)||Number(o.max)?fmt(o.min)+" – "+fmt(o.max)+" / month":"Price not provided";
+ const role=o.role==="host"?"Offering a place":"Seeking a place";
+ return '<article class="card rm-public-card" data-go="u/'+Number(o.id)+'" role="link" tabindex="0" aria-label="View '+role.toLowerCase()+' listing in '+esc(o.city||"unspecified city")+'"><div class="cb"><div class="cover-initials">RM</div><span class="rm-public-lock">Sign in for details</span></div><div class="ch"><div class="card-person-meta"><b>Roommate listing</b><span class="card-role '+(o.role==="host"?"is-host":"is-seeker")+'">'+role+'</span><small class="mu">'+esc(o.city||"City not provided")+'</small></div></div><div class="body"><div class="facts"><span>'+esc(price)+'</span></div><small class="mu">Full profile requires Google sign-in.</small></div><div class="ca"><small class="mu">View details</small></div></article>';
+}
 async function load() {
-  const q = new URLSearchParams(Object.entries(F).filter(([, v]) => v)), g = $("#g");
-  try { const L = await api((me?"/people?":"/public/people?") + q); if ($("#g")) { $("#g").innerHTML = L.map(card).join("") || '<div class="empty"><b>No one fits those filters</b><p class="mu">Clear a filter or raise your budget.</p></div>'; staggerElements($("#g")); } }
-  catch (e) { if (g) g.innerHTML = `<p class="bad">${esc(e.message)}</p>`; }
+ const q=new URLSearchParams(Object.entries(F).filter(([k,v])=>v&&((me)||["city","role","sort"].includes(k))));const g=$("#g");
+ try{const L=await api((me?"/people?":"/public/people?")+q);if($("#g")){$("#g").innerHTML=(me?L.map(card):L.map(publicListingCard)).join("")||'<div class="empty"><b>No public listings yet</b><p class="mu">Try another city or check back soon.</p></div>';staggerElements($("#g"));}}
+ catch(e){if(g)g.innerHTML='<p class="bad">'+esc(e.message)+'</p>';}
 }
 async function convoList(id) {
   convos = await api("/messages");
@@ -241,7 +250,7 @@ function read(f) {
   ["name", "gender", "phone", "city", "country", "bio", "role", "type", "movein", "stay", "profession", "area", "anchor"].forEach(k => (m[k] = d.get(k) || ""));
   m.age = n("age") || 22; ["min", "max", "beds"].forEach(k => (m[k] = n(k)));
   ["smoke", "pets", "wfh", "veg", "nosmoke", "nopets", "furn"].forEach(k => (m[k] = d.get(k) ? 1 : 0));
-  TR.forEach(t => { m[t.k] = n(t.k) || 3; m.w[t.k] = n("w_" + t.k) || 3; }); return m;
+  TR.forEach(t => { m[t.k] = n(t.k) || 3; m.w[t.k] = n("w_" + t.k) || 3; });m.termsAccepted=d.get("termsAccepted")==="on";m.publicListing=d.get("publicListing")==="on";return m;
 }
 const setRadio = (f, n, v) => f.querySelectorAll(`input[name="${n}"]`).forEach(e => (e.checked = String(e.value) === String(v)));
 function paintPhoto() { const f = $("#pf"), box = $("#pp"); if (!f || !box) return; box.innerHTML = avatar({ name: f.elements.name.value || me.name, photo: photoNew === undefined ? me.photo : photoNew || "" }, "lg"); }
@@ -380,8 +389,9 @@ document.addEventListener("click", async e => {
   const a = b.dataset.act, id = b.dataset.id;
   try {
     if (a === "edit-profile") { const editor = $("#profile-editor"); if (editor) { editor.hidden = false; b.closest(".profile-page-head")?.classList.add("editing"); editor.scrollIntoView({ behavior: "smooth", block: "start" }); } return; }
-     if(a==="public-login"){location.hash="";return;}
+     if(a==="public-login"){location.hash="#auth";return;}
     if (a === "mode") { e.preventDefault(); mode = b.dataset.m || (mode === "login" ? "signup" : "login"); return go(); }
+    if(a==="delete-account"){if(!confirm("Permanently delete your RoomieMatch account, profile, requests, messages and saved data? This cannot be undone."))return;if(!confirm("Final confirmation: delete this account and its personal data?"))return;await api("/people/me","DELETE");try{await api("/auth/logout","POST");}catch{}setToken(null);disconnect();me=null;B={req:0,msg:0};location.hash="";toast("Your account data has been deleted.");return go();}
     if (a === "out") { e.preventDefault(); try { await api("/auth/logout", "POST"); } catch {} setToken(null); disconnect(); me = null; B = { req: 0, msg: 0 }; location.hash = ""; return go(); }
     if (a === "resend") { const r = await api("/auth/resend", "POST"); devLink = r.devLink || devLink; banner(); return toast(r.already ? "Your email is already verified." : "Verification email sent."); }
     if (a === "sug") { const i = $("#mf").elements.text; i.value = b.dataset.t; i.focus(); return; }
@@ -429,7 +439,7 @@ document.addEventListener("submit", async e => {
     if (f.id === "google-profile") { const d=Object.fromEntries(new FormData(f)); await googleSignIn(pendingGoogleCredential,d); return; }
     if (f.id === "rm-interest-form") { const v=f.elements.interest.value.trim(); if(!v)return; if(userInterests.length>=12)return toast("You can add up to 12 interests.",true); if(userInterests.some(x=>x.toLowerCase()===v.toLowerCase()))return toast("That interest is already on your list.",true); await saveInterests([...userInterests,v]); f.reset(); return toast("Interest saved."); }
     if (f.id === "rf") { await api("/auth/reset", "POST", { token: f.dataset.token, password: f.elements.password.value }); toast("Password updated. Please log in."); setToken(null); disconnect(); me = null; mode = "login"; location.hash = ""; return go(); }
-    if (f.id === "pf") { if (step < STEPS - 1) { step++; return show(); } const body = read(f); if (photoNew !== undefined) body.photo = photoNew || ""; me = { ...me, ...await api("/people/me", "PUT", body) }; photoNew = undefined; toast("Profile saved"); if (me.isAdmin) { location.replace("/admin.html"); return; } return to("profile"); }
+    if (f.id === "pf") { if (step < STEPS - 1) { step++; return show(); } const body=read(f);if(!body.termsAccepted){$("#err").textContent="Accept the Terms and Conditions before saving.";return;}if(photoNew!==undefined)body.photo=photoNew||"";me={...me,...await api("/people/me","PUT",body)};photoNew=undefined;toast("Profile saved");if(me.isAdmin){location.replace("/admin.html");return;}return to("profile"); }
     if (f.id === "mf") { const i = f.elements.text, t = f.dataset.to; const r = await api("/messages/" + t, "POST", { text: i.value }); i.value = ""; if (r.warning) toast(r.warning); await convoList(t); await thread(+t, true); }
     if (f.classList.contains("msg-edit-form")) { const t = f.dataset.to, mid = f.dataset.mid; const r = await api(`/messages/${t}/${mid}`, "PUT", { text: f.elements.text.value }); if (r.warning) toast(r.warning); await convoList(t); await thread(+t, true); toast("Message updated"); }
   } catch (x) { if (err) { err.style.color = ""; err.textContent = x.message; } if (f.matches?.(".auth, .wiz")) replay(f, "rm-shake"); toast(x.message, true); }
@@ -479,7 +489,7 @@ setTimeout(finishPreloader, 3500);
   if (token()) {
     try {
       me = await api("/auth/me");
-      if (me?.isAdmin && validPhoneInput(me.phone)) { location.replace("/admin.html"); return; }
+      if (me?.isAdmin) { location.replace("/admin.html"); return; }
       if (!/^\+[1-9]\d{7,14}$/.test(String(me.phone||""))) location.hash = "#profile";
       await badges();
     } catch (e) { me = null; }
