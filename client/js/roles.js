@@ -1,7 +1,7 @@
 import { api, token } from "./api.js";
 let admin=false, me=null;
 if(token()){try{me=await api("/auth/me");admin=!!me.isAdmin;}catch{}}
-function guard(){if(location.hash==="#ai-lab"&&!admin)location.hash="#taste";}
+function guard(){if(location.hash.slice(1).split("/")[0]==="ai-lab"&&!admin)location.hash="#taste";}
 window.addEventListener("hashchange",guard);guard();
 const side=document.querySelector("#side");
 if(side){
