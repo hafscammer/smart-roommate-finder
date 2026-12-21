@@ -89,7 +89,7 @@ export async function handleAuth(request,env,path){const db=env.roomiematch_db,m
    await db.prepare("UPDATE users SET data_json=? WHERE id=?").bind(JSON.stringify(profile),u.id).run();u={...u,data_json:JSON.stringify(profile)};
   }
   const token=await signToken({uid:u.id,tv:Number(u.token_version||0)},env.JWT_SECRET);
-  return json({token,user:roleUser(u,env)});
+  return sessionJson({user:roleUser(u,env)},token);
  }
  if(path==="/api/auth/logout"&&method==="POST")return json({success:true},200,{"Set-Cookie":"rm_session=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax"});
  if(path==="/api/auth/me"&&method==="GET"){const u=await authenticate(request,env);return u?json(roleUser(u,env)):json({error:"Please log in again."},401);}
