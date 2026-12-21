@@ -80,7 +80,7 @@ export async function handlePublicPeople(request,env,path){
  if(/^\/api\/public\/people\/\d+$/.test(path))return json({error:"Sign in to view full roommate profiles."},401);
  const admins=adminEmailSet(env);
  const result=await db.prepare("SELECT id,email,data_json FROM users ORDER BY id DESC LIMIT 500").all();
- const candidates=(result.results||[]).filter(row=>!admins.has(String(row.email||"").toLowerCase())).map(row=>({row,profile:publicProfile(row)})).filter(x=>x.profile.done&&x.profile.termsVersion===TERMS_VERSION&&x.profile.publicListing===true&&x.profile.suspended!==true&&x.profile.deleted!==true);
+ const candidates=(result.results||[]).filter(row=>!admins.has(String(row.email||"").toLowerCase())).map(row=>({row,profile:publicProfile(row),private:JSON.parse(row.data_json||"{}")})).filter(x=>x.profile.done&&x.private.termsVersion===TERMS_VERSION&&x.private.publicListing===true&&x.private.suspended!==true&&x.private.deleted!==true);
  let list=candidates.filter(({profile})=>{
   if(q.get("city")&&!String(profile.city||"").toLowerCase().includes(q.get("city").toLowerCase()))return false;
   if(q.get("role")&&profile.role!==q.get("role"))return false;
