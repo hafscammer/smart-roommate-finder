@@ -50,8 +50,10 @@ const views = {
   async auth() {
     app.innerHTML = `<div class="land"><section class="pitch"><div class="auth-visual" aria-hidden="true"><div class="auth-visual-caption"><span>ROOMMATES, REIMAGINED</span><b>Find your kind of home.</b></div></div><div class="logo">RoomieMatch</div><h1>Find a roommate you will actually get along with.</h1>
     <ul><li>Two-way AI scores: how well they fit you and how well you fit them</li><li>Tags and professions read from your own words</li><li>Commute distance, price checks and safety screening built in</li><li>Live chat with typing indicators, read receipts and smart replies</li></ul></section>
-    <section class="formside"><div class="auth"><h2>Welcome to RoomieMatch</h2><p class="mu">Sign in securely with your Google account to continue.</p>
+    <section class="formside"><div class="auth"><h2>Welcome to RoomieMatch</h2><p class="mu">Continue with Google, or use administrator email and password.</p>
     <div id="turnstile-box" class="rm-turnstile"></div><div id="google-btn" class="rm-google-btn"></div>
+    <div class="divider"><span>Administrator?</span></div><button type="button" class="g wide" data-act="manual-login-toggle" aria-expanded="false">Sign in manually</button>
+    <form id="manual-admin-form" hidden style="margin-top:16px"><label>Administrator email<input name="email" type="email" autocomplete="username" required></label><label>Password<input name="password" type="password" autocomplete="current-password" required></label><div class="err" id="manual-admin-error" role="alert"></div><button class="wide">Sign in</button><small class="mu">Only emails in the server's ADMIN_EMAILS allowlist can use manual sign-in.</small></form>
     <div id="google-profile-wrap" hidden><div class="divider"><span>One last step</span></div><h3>Complete your account</h3><p class="mu">A valid phone number is required. It stays private and will not appear on your public profile. Ownership will be verified later when WhatsApp verification is introduced.</p>
       <form id="google-profile"><label>Mobile number<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+923001234567" pattern="\\+[1-9][0-9]{7,14}" maxlength="16" required></label><small class="mu">Include + and your country code. Example: +923001234567</small>
       <label>Gender<select name="gender" required><option value="">Choose gender</option><option value="male">Male</option><option value="female">Female</option></select></label>
@@ -379,6 +381,7 @@ document.addEventListener("click", async e => {
   const a = b.dataset.act, id = b.dataset.id;
   try {
     if (a === "edit-profile") { const editor = $("#profile-editor"); if (editor) { editor.hidden = false; b.closest(".profile-page-head")?.classList.add("editing"); editor.scrollIntoView({ behavior: "smooth", block: "start" }); } return; }
+    if (a === "manual-login-toggle") { const form=$("#manual-admin-form");form.hidden=!form.hidden;b.setAttribute("aria-expanded",String(!form.hidden));b.textContent=form.hidden?"Sign in manually":"Hide manual sign-in";return; }
     if (a === "mode") { e.preventDefault(); mode = b.dataset.m || (mode === "login" ? "signup" : "login"); return go(); }
     if (a === "out") { e.preventDefault(); setToken(null); disconnect(); me = null; B = { req: 0, msg: 0 }; location.hash = ""; return go(); }
     if (a === "resend") { const r = await api("/auth/resend", "POST"); devLink = r.devLink || devLink; banner(); return toast(r.already ? "Your email is already verified." : "Verification email sent."); }
@@ -425,6 +428,12 @@ document.addEventListener("submit", async e => {
   e.preventDefault(); const f = e.target, err = $("#err");
   try {
     if (f.id === "google-profile") { const d=Object.fromEntries(new FormData(f)); await googleSignIn(pendingGoogleCredential,d); return; }
+    if (f.id === "manual-admin-form") {
+      const button=f.querySelector("button");button.disabled=true;button.textContent="Signing in…";
+      try{const result=await api("/auth/admin-login","POST",{email:f.elements.email.value.trim(),password:f.elements.password.value});setToken(result.token);me=result.user;location.replace("/admin.html");}
+      catch(error){$("#manual-admin-error").textContent=error.message;button.disabled=false;button.textContent="Sign in";}
+      return;
+    }
     if (f.id === "rm-interest-form") { const v=f.elements.interest.value.trim(); if(!v)return; if(userInterests.length>=12)return toast("You can add up to 12 interests.",true); if(userInterests.some(x=>x.toLowerCase()===v.toLowerCase()))return toast("That interest is already on your list.",true); await saveInterests([...userInterests,v]); f.reset(); return toast("Interest saved."); }
     if (f.id === "rf") { await api("/auth/reset", "POST", { token: f.dataset.token, password: f.elements.password.value }); toast("Password updated. Please log in."); setToken(null); disconnect(); me = null; mode = "login"; location.hash = ""; return go(); }
     if (f.id === "pf") { if (step < STEPS - 1) { step++; return show(); } const body = read(f); if (photoNew !== undefined) body.photo = photoNew || ""; me = { ...me, ...await api("/people/me", "PUT", body) }; photoNew = undefined; toast("Profile saved"); if (me.isAdmin) { location.replace("/admin.html"); return; } return to("profile"); }

@@ -56,6 +56,10 @@ assert.deepEqual(await badAdminPassword.json(),{error:'Email or password is inco
 const goodAdminPassword=await handleAuth(new Request('https://test.local/api/auth/admin-login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:' ADMIN@example.test ',password:'AdminFixture123!'})}),adminLoginEnv,'/api/auth/admin-login');
 assert.equal(goodAdminPassword.status,200);
 assert.equal((await goodAdminPassword.json()).user.isAdmin,true);
+const adminSessionToken=await signToken({uid:47,tv:0},authEnv.JWT_SECRET);
+const adminPasswordSetEnv={...adminLoginEnv,roomiematch_db:{prepare:()=>({bind:()=>({first:async()=>adminLoginRow,run:async()=>({success:true})})})}};
+const setAdminPassword=await handleAuth(new Request('https://test.local/api/auth/admin-password',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+adminSessionToken},body:JSON.stringify({password:'NewAdminPass123!'})}),adminPasswordSetEnv,'/api/auth/admin-password');
+assert.equal(setAdminPassword.status,200);
 const adminJwt=await signToken({uid:47,tv:0},authEnv.JWT_SECRET);
 const adminMe=await handleAuth(new Request('https://test.local/api/auth/me',{headers:{Authorization:'Bearer '+adminJwt}}),authEnv,'/api/auth/me');
 assert.equal((await adminMe.json()).isAdmin,true);
