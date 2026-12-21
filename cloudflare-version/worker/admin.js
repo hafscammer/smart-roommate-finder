@@ -35,7 +35,7 @@ export async function handleAdmin(request,env,path,user){
   if(path==="/api/admin/users"&&request.method==="GET"){
    const exclude=admins.size?" AND lower(email) NOT IN ("+[...admins].map(()=>"?").join(",")+")":"";
    const rows=await db.prepare("SELECT id,email,data_json FROM users WHERE 1=1"+exclude+" ORDER BY id DESC LIMIT 500").bind(...admins).all();
-   return json((rows.results||[]).map(row=>{const p=JSON.parse(row.data_json||"{}");return {id:Number(row.id),name:p.name||"",email:row.email,city:p.city||"",phone:maskPhone(p.phone),verified:!!p.verified,joinedAt:p.createdAt||null,listingRole:p.role||"",done:!!p.done,suspended:p.suspended===true,publicListing:p.publicListing===true,deleted:p.deleted===true};}).filter(x=>!x.deleted));
+   return json((rows.results||[]).map(row=>{const p=JSON.parse(row.data_json||"{}");return {id:Number(row.id),name:p.name||"",email:row.email,city:p.city||"",phone:maskPhone(p.phone),verified:!!p.verified,joinedAt:p.createdAt||null,listingRole:p.role||"",done:!!p.done,suspended:p.suspended===true,suspensionReason:String(p.suspensionReason||"").slice(0,300),publicListing:p.publicListing===true,deleted:p.deleted===true};}).filter(x=>!x.deleted));
   }
   if(path==="/api/admin/reports"&&request.method==="GET"){
    const [rows,users]=await Promise.all([db.prepare("SELECT id,data_json FROM reports ORDER BY id DESC LIMIT 500").all(),db.prepare("SELECT id,data_json FROM users").all()]);
