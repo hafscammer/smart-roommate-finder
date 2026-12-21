@@ -31,7 +31,7 @@ async function retrainPython(env){
  try{const r=await fetch(base+"/retrain",{method:"POST",headers:{"Content-Type":"application/json","X-Service-Token":serviceToken,"X-Admin-Token":adminToken},body:JSON.stringify({interactions,events}),signal:controller.signal});const d=await r.json().catch(()=>({}));if(!r.ok)return json({error:d.error||`Python retraining request failed (${r.status}).`},r.status);return json({rows:interactions.length,events:events.length,...d},202);}catch(e){return json({error:"Could not reach the Python AI service. Check its URL and availability."},502);}finally{clearTimeout(timer);}
 }
 export default {async fetch(request,env){const url=new URL(request.url),path=url.pathname;try{
- if(path==="/api/health")return withHeaders(json({status:"ok",service:"RoomieMatch Cloudflare API",version:"3.2.0-cf.2",database:"D1",ai:(await aiStatus(env)).label}));
+ if(path==="/api/health")return withHeaders(json({status:"ok",service:"RoomieMatch Cloudflare API",version:"3.3.0-cf.0",database:"D1",ai:(await aiStatus(env)).label}));
  if(path.startsWith("/api/auth/"))return withHeaders(await handleAuth(request,env,path));
  if(path==="/api/places"&&request.method==="GET")return withHeaders(json(forCity(url.searchParams.get("city"))));
  if(path==="/api/ai/status"&&request.method==="GET")return withHeaders(json(await aiStatus(env)));
