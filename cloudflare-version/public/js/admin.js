@@ -1,9 +1,10 @@
 import { api, token, setToken } from "./api.js";
+import { registerAdminExtras } from "./admin-extra.js";
 const $ = s => document.querySelector(s);
 const app = $("#admin-app");
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const number = value => Number(value || 0).toLocaleString();
-const titles = {overview:"Overview",users:"User directory",reports:"Reports",audit:"Audit log","ai-lab":"AI Lab"};
+const titles = {overview:"Overview",users:"User directory",reports:"Reports",cms:"Content management",notifications:"Notifications",analytics:"Business reports",exports:"Exports & backups",audit:"Audit log","ai-lab":"AI Lab"};
 let currentUser = null;
 let activeTab = "";
 let renderSequence = 0;
@@ -49,7 +50,7 @@ async function users() {
   const rows = await api("/admin/users");
   const makeRows = list => list.map(u => `<tr data-search="${esc([u.name,u.email,u.city].join(" ").toLowerCase())}"><td><b>${esc(u.name || "—")}</b></td><td>${esc(u.email || "—")}</td><td>${esc(u.city || "—")}</td><td>${esc(u.phone||"—")}</td><td><span class="status-pill">${u.verified ? "Google verified" : "Unverified"}</span></td><td>${u.done ? "Complete" : "Incomplete"}</td><td>${u.publicListing ? "Public listing" : "Hidden"}</td><td>${u.suspended ? "Suspended" : "Active"}${u.suspensionReason ? `<small>${esc(u.suspensionReason)}</small>` : ""}</td><td><button type="button" class="admin-action" data-admin-action="${u.suspended ? "restore" : "suspend"}" data-id="${u.id}">${u.suspended ? "Restore" : "Suspend"}</button> <button type="button" class="admin-action" data-admin-action="${u.publicListing ? "hide-listing" : "show-listing"}" data-id="${u.id}">${u.publicListing ? "Hide listing" : "Publish listing"}</button> <button type="button" class="admin-action danger" data-admin-action="delete" data-id="${u.id}">Delete</button></td></tr>`);
   app.innerHTML = pageHeading("ACCOUNT MANAGEMENT","User directory","Search members, inspect public listing status, suspend unsafe accounts or erase member data.")
-    + `<section class="panel"><div class="panel-heading"><div><h2>Registered accounts</h2><p class="subtle">Showing up to the latest 200 accounts.</p></div><input id="user-search" class="search-input" type="search" placeholder="Search name, email or city" aria-label="Search users"></div><div id="user-table">${table(["Name","Email","City","Phone (masked)","Google","Profile","Visibility","Status","Actions"],makeRows(rows),"No registered accounts found.")}</div></section>`;
+    + `<section class="panel"><div class="panel-heading"><div><h2>Registered accounts</h2><p class="subtle">Showing up to the latest 1,000 accounts.</p></div><input id="user-search" class="search-input" type="search" placeholder="Search name, email or city" aria-label="Search users"></div><div id="user-table">${table(["Name","Email","City","Phone (masked)","Google","Profile","Visibility","Status","Actions"],makeRows(rows),"No registered accounts found.")}</div></section>`;
   $("#user-search").addEventListener("input", e => {
     const q = e.target.value.trim().toLowerCase();
     app.querySelectorAll("#user-table tbody tr").forEach(row => { row.hidden = !row.dataset.search.includes(q); });
@@ -57,9 +58,9 @@ async function users() {
 }
 async function reports() {
   const rows=await api("/admin/reports");
-  const body=rows.map(r=>`<tr><td>${esc(r.reporter||"—")}</td><td>${esc(r.targetName||"—")}</td><td>${esc(r.reason||"—")}</td><td>${r.at?esc(new Date(r.at).toLocaleString()):"—"}</td><td><select aria-label="Report status" id="report-status-${r.id}"><option value="open" ${r.status==="open"?"selected":""}>Open</option><option value="resolved" ${r.status==="resolved"?"selected":""}>Resolved</option><option value="dismissed" ${r.status==="dismissed"?"selected":""}>Dismissed</option></select><input id="report-note-${r.id}" aria-label="Moderation note" maxlength="500" placeholder="Moderation note" value="${esc(r.resolution||"")}"><button type="button" class="admin-action" data-report-save="${r.id}">Save</button></td></tr>`);
+  const body=rows.map(r=>`<tr><td>${esc(r.reporter||"—")}</td><td>${esc(r.targetName||"—")}</td><td>${esc(r.reason||"—")}<small>${esc(r.description||r.details||r.message||"")}</small></td><td>${r.at?esc(new Date(r.at).toLocaleString()):"—"}</td><td><select aria-label="Report status" id="report-status-${r.id}"><option value="open" ${r.status==="open"?"selected":""}>Open</option><option value="resolved" ${r.status==="resolved"?"selected":""}>Resolved</option><option value="dismissed" ${r.status==="dismissed"?"selected":""}>Dismissed</option></select><input id="report-note-${r.id}" aria-label="Moderation note" maxlength="500" placeholder="Moderation note" value="${esc(r.resolution||"")}"><button type="button" class="admin-action" data-report-save="${r.id}">Save</button></td></tr>`);
   app.innerHTML=pageHeading("TRUST & SAFETY","Community reports","Triage reports, record moderation decisions and preserve a review trail.")
-   + `<section class="panel"><div class="panel-heading"><div><h2>Submitted reports</h2><p class="subtle">Set a report to open, resolved or dismissed. Decisions are recorded in the admin audit log.</p></div><span class="status-pill">${number(rows.filter(r=>r.status==="open").length)} OPEN</span></div>${table(["Reporter","Reported account","Reason","Submitted","Moderation"],body,"No community reports to review.")}</section>`;
+   + `<section class="panel"><div class="panel-heading"><div><h2>Submitted reports</h2><p class="subtle">Set a report to open, resolved or dismissed. Decisions are recorded in the admin audit log.</p></div><span class="status-pill">${number(rows.filter(r=>r.status==="open").length)} OPEN</span></div>${table(["Reporter","Reported account","Reason & details","Submitted","Moderation"],body,"No community reports to review.")}</section>`;
 }
 async function aiLab() {
   let status = {}, report = {};
@@ -100,6 +101,7 @@ async function auditLog(){
   +`<section class="panel">${table(["Time","Administrator","Action","Target","Details"],body,"No admin actions recorded yet.")}</section>`;
 }
 const views = {overview,users,reports,audit:auditLog,"ai-lab":aiLab};
+registerAdminExtras({views,api,toast,render:tab=>render(tab),pageHeading,table,metric,number,esc,$});
 document.addEventListener("click",async event=>{
  const action=event.target.closest("[data-admin-action]");
  if(action){
