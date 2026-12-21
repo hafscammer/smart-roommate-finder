@@ -452,7 +452,7 @@ document.addEventListener("submit", async e => {
        const password=f.elements.password.value,confirmation=f.elements.confirmPassword.value;
        if(password!==confirmation){f.querySelector(".err").textContent="The passwords do not match.";return;}
        const button=f.querySelector("button");button.disabled=true;button.textContent="Saving password…";
-       try{await api("/auth/password-reset/complete","POST",{resetToken:f.elements.resetToken.value,password});f.querySelector(".err").textContent="Password changed successfully. Please sign in with your new password.";f.reset();setToken(null);me=null;disconnect();$("#reset-request-form").hidden=false;$("#reset-verify-form").hidden=true;$("#manual-login-form").hidden=false;}
+       try{await api("/auth/password-reset/complete","POST",{resetToken:f.elements.resetToken.value,password});f.reset();setToken(null);me=null;disconnect();$("#reset-panel").hidden=true;$("#google-btn").hidden=false;$("#turnstile-box").hidden=false;$("#manual-login-form").hidden=false;$("#err").textContent="Password changed successfully. Please sign in with your new password.";mountTurnstile();}
        catch(x){f.querySelector(".err").textContent=x.message||"Could not change the password.";button.disabled=false;button.textContent="Save new password";}return;
      }
      if (f.id === "rm-interest-form") { const v=f.elements.interest.value.trim(); if(!v)return; if(userInterests.length>=12)return toast("You can add up to 12 interests.",true); if(userInterests.some(x=>x.toLowerCase()===v.toLowerCase()))return toast("That interest is already on your list.",true); await saveInterests([...userInterests,v]); f.reset(); return toast("Interest saved."); }
