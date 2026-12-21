@@ -43,6 +43,9 @@
     "APP_MODE": "demo",
     "PHOTO_MAX_BYTES": "307200"
   },
+  "triggers": {
+    "crons": ["17 0 * * *"]
+  },
   "observability": {
     "enabled": true,
     "head_sampling_rate": 0.2,
