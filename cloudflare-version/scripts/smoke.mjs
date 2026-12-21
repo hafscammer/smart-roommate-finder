@@ -75,5 +75,29 @@ const nextResponse=await handleTaste(new Request('https://test.local/api/taste/n
 const nextBody=await nextResponse.json();assert.ok(nextBody.example.id<0);assert.ok(Array.isArray(nextBody.example.tags));
 const answerResponse=await handleTaste(new Request('https://test.local/api/taste/answer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({example:nextBody.example,answer:true})}),tasteEnv,'/api/taste/answer',tasteRow);
 assert.equal((await answerResponse.json()).n,1);
+
+let capturedOtp="";
+const otpUser={id:81,email:"reset@example.test",token_version:0,data_json:JSON.stringify({name:"Reset Fixture",googleSub:"existing-google-sub"})};
+const otpDb={prepare:(sql)=>({bind:(...args)=>({
+ first:async()=>sql.includes("SELECT count,reset_at")?null:sql.includes("WHERE lower(email)=?")?otpUser:sql.includes("WHERE id=?")?otpUser:null,
+ run:async()=>{if(sql.startsWith("UPDATE users SET data_json=?"))otpUser.data_json=args[0];if(sql.startsWith("UPDATE users SET pass_hash=?")){otpUser.pass_hash=args[0];otpUser.token_version=Number(otpUser.token_version||0)+1;otpUser.data_json=args[1];}return {success:true};}
+})})};
+const otpEnv={...authEnv,TURNSTILE_SECRET_KEY:"turnstile-test",MAIL_FROM:"RoomieMatch <security@example.test>",RESEND_API_KEY:"re_test_key",roomiematch_db:otpDb};
+globalThis.fetch=async(url,options={})=>{
+ if(String(url).includes("challenges.cloudflare.com"))return Response.json({success:true});
+ if(String(url).includes("api.resend.com")){const payload=JSON.parse(options.body);const match=payload.text.match(/code is ([0-9]{8})/);capturedOtp=match?.[1]||"";return Response.json({id:"email-test-id"});}
+ throw new Error("Unexpected external request in OTP smoke test");
+};
+const otpRequest=await handleAuth(new Request("https://test.local/api/auth/password-reset/request",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:"reset@example.test",turnstileToken:"valid"})}),otpEnv,"/api/auth/password-reset/request");
+assert.equal(otpRequest.status,200);assert.equal((await otpRequest.json()).success,true);assert.match(capturedOtp,/^[0-9]{8}$/);
+const otpVerify=await handleAuth(new Request("https://test.local/api/auth/password-reset/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:"reset@example.test",code:capturedOtp})}),otpEnv,"/api/auth/password-reset/verify");
+assert.equal(otpVerify.status,200);const otpVerified=await otpVerify.json();assert.ok(otpVerified.resetToken);
+const otpReplay=await handleAuth(new Request("https://test.local/api/auth/password-reset/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:"reset@example.test",code:capturedOtp})}),otpEnv,"/api/auth/password-reset/verify");
+assert.equal(otpReplay.status,400);
+const completeReset=await handleAuth(new Request("https://test.local/api/auth/password-reset/complete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({resetToken:otpVerified.resetToken,password:"NewRoomieMatchPassphrase!2026"})}),otpEnv,"/api/auth/password-reset/complete");
+assert.equal(completeReset.status,200);assert.equal(await verifyPassword("NewRoomieMatchPassphrase!2026",otpUser.pass_hash),true);assert.equal(otpUser.token_version,1);
+const replayReset=await handleAuth(new Request("https://test.local/api/auth/password-reset/complete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({resetToken:otpVerified.resetToken,password:"AnotherRoomieMatchPassphrase!2026"})}),otpEnv,"/api/auth/password-reset/complete");
+assert.equal(replayReset.status,401);
+
 globalThis.fetch=originalFetch;
 console.log('RoomieMatch Cloudflare smoke tests passed.');
