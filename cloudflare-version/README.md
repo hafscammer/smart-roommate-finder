@@ -38,12 +38,12 @@ This is a separate Cloudflare Workers + D1 conversion (v3.2.0-cf.2). It does not
    ```powershell
    npm run check
    ```
-6. Start local Worker development:
+8. Start local Worker development:
    ```powershell
    npm run dev
    ```
    The D1 binding is configured with `remote: true`, so local Worker requests use the existing remote D1 database. Be careful: write requests can modify real D1 records. Use a separate test database for development and never test with customer data.
-7. Only after the complete manual/API test plan passes, consider deployment. Deployment registers the Durable Object class migration and publishes the Worker. It does not require adding a payment card for the Free plan, but Cloudflare may change its product limits; stop if any billing/upgrade prompt appears.
+9. Only after the complete manual/API test plan passes, consider deployment. Deployment registers the Durable Object class migration and publishes the Worker. It does not require adding a payment card for the Free plan, but Cloudflare may change its product limits; stop if any billing/upgrade prompt appears.
 
 ## Secrets
 
