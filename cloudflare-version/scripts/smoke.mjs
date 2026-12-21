@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { all, forCity, km, valid } from '../worker/places.js';
 import { tags, topTags, match, rent, extract, moderate, suggest, status } from '../worker/ai.js';
-import { hashPassword, verifyPassword, signToken, verifyToken, publicUser } from '../worker/auth.js';
+import { hashPassword, verifyPassword, signToken, verifyToken, publicUser, publicProfile, handleAuth } from '../worker/auth.js';
 import { handleTaste } from '../worker/taste.js';
 import bcrypt from 'bcryptjs';
 assert.equal(all.length,40);
