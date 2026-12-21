@@ -3,7 +3,7 @@ import { esc, ic, TYPE, IMP, TR, snap, hue, avatar, chips, ring, seg, tog, compl
 import { connect, disconnect, onEvent, send as wsSend, live as wsLive } from "./ws.js";
 import { openCropper } from "./crop.js";
 const $ = s => document.querySelector(s), app = $("#app"), side = $("#side");
-let me = null, lastExtract = null, routeSeq = 0, F = { sort: "match" }, mode = "login", timer, poll, step = 0, lastTh = "", convos = [], B = { req: 0, msg: 0 }, AIS = null, touched = new Set(), xt, ct, pt, photoNew, devLink = "", typingT, lastIn = 0, lastTyping = 0;
+let me = null, lastExtract = null, routeSeq = 0, discoverLoadSeq = 0, F = { sort: "match" }, mode = "login", timer, poll, step = 0, lastTh = "", convos = [], B = { req: 0, msg: 0 }, AIS = null, touched = new Set(), xt, ct, pt, photoNew, devLink = "", typingT, lastIn = 0, lastTyping = 0;
 const CURRENCIES = { PK:"PKR", GB:"GBP", CA:"CAD", US:"USD", IN:"INR", AE:"AED", AU:"AUD", NZ:"NZD", DE:"EUR", FR:"EUR", SA:"SAR", BD:"BDT", NG:"NGN", ZA:"ZAR", TR:"TRY", SG:"SGD" };
 const currency = () => CURRENCIES[$("#pf")?.elements.country?.value || me?.country || "PK"] || "USD";
 const money = n => { try { return new Intl.NumberFormat(undefined, { style:"currency", currency:currency(), maximumFractionDigits:0 }).format(Number(n)||0); } catch { return `${currency()} ${(Number(n)||0).toLocaleString()}`; } };
@@ -30,7 +30,7 @@ function paintSidebarToggle() {
 }
 function toggleSidebar() { try { localStorage.setItem(SIDEBAR_KEY, sidebarCollapsed() ? "0" : "1"); } catch (e) {} paintSidebarToggle(); }
 const sk = n => Array(n).fill('<div class="sk"></div>').join("");
-const fill = (f, V) => [...f.elements].forEach(e => { if (!e.name) return; const v = V[e.name] ?? ""; e.type === "radio" ? (e.checked = String(e.value) === String(v)) : e.type === "checkbox" ? (e.checked = !!v) : (e.value = v); });
+const fill = (f, V) => { if (!f?.elements) return; [...f.elements].forEach(e => { if (!e.name) return; const v = V[e.name] ?? ""; e.type === "radio" ? (e.checked = String(e.value) === String(v)) : e.type === "checkbox" ? (e.checked = !!v) : (e.value = v); }); };
 const toast = (m, bad) => { const t = $("#toast"); t.textContent = m; t.style.background = bad ? "var(--bad)" : ""; t.style.color = bad ? "#fff" : ""; t.classList.add("show"); t.classList.toggle("is-bad", !!bad); replay(t, "rm-toast-pop"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 3000); };
 const to = t => (location.hash === "#" + t ? go() : (location.hash = t));
 const time = ts => new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -38,7 +38,7 @@ const TERMS_VERSION="2026-12-21";
 const route = () => { const [raw,a]=(location.hash.slice(1)||(me?"home":"discover")).split("/");if(raw==="verify"||raw==="reset")return [me?(me.termsVersion!==TERMS_VERSION?"profile":"home"):"discover",a];if(!me&&["discover","u","auth"].includes(raw))return [raw,a];if(me&&me.termsVersion!==TERMS_VERSION&&raw!=="profile")return ["profile",a];const p=raw==="ai-lab"&&!me?.isAdmin?"taste":raw;return [me?(views[p]&&p!=="auth"?p:"home"):(raw==="auth"?"auth":"discover"),a]; };
 
 function nav() {
-  if (!me) { side.innerHTML = "<div class=\"topbar-inner\"><a class=\"logo\" href=\"/\">RoomieMatch</a><nav class=\"topnav\"><a class=\"nl\" href=\"#discover\">Discover</a><a class=\"nl\" href=\"#\" data-act=\"public-login\">Sign in</a></nav></div>";return; }
+  if (!me) { side.innerHTML = "<div class=\"topbar-inner\"><a class=\"logo\" href=\"/\">RoomieMatch</a><nav class=\"topnav\" aria-label=\"Main navigation\"><a class=\"nl on\" href=\"#discover\">Discover</a><a class=\"nl public-signin\" href=\"#auth\" data-act=\"public-login\">Sign in</a></nav></div>";return; }
   const [p] = route(), L = [["home", "Home", "home"], ["discover", "Discover", "search"], ["requests", "Requests", "bell", B.req], ["chat", "Messages", "chat", B.msg], ["taste", "Test Lab", "flask-conical"], ["profile", "My profile", "user"]];
   side.innerHTML = `<div class="topbar-inner"><a class="logo" href="#home">RoomieMatch</a><nav class="topnav" aria-label="Main navigation">${L.map(([h, l, i, n]) => `<a class="nl ${p === h || (h === "discover" && p === "u") ? "on" : ""}" href="${h === "admin" ? "/admin.html" : "#" + h}" title="${esc(l)}" aria-label="${esc(l)}">${ic(i)}<span>${l}</span>${n ? `<em class="bd">${n}</em>` : ""}</a>`).join("")}</nav><div class="topbar-actions"><a class="top-upload" href="#profile">Edit profile</a><a class="top-user" href="#profile" title="My profile">${avatar(me, "sm")}<span>${esc(me.name.split(" ")[0])}</span></a></div></div>`;
   paintSidebarToggle();
@@ -87,13 +87,13 @@ const views = {
   },
 
   async discover() {
-    app.innerHTML = '<section class="page-cover discover-cover"><div class="cover-orb"></div><span class="eyebrow">THE ROOMIEMATCH COMMUNITY</span><h1>Meet your next<br>great housemate.</h1><p>Thoughtful roommate listings with clear prices and locations.</p><div class="cover-actions"><span class="cover-note">' + ic("sparkles") + (me ? "Your private matching workspace" : "Browse public roommate listings") + '</span></div></section>' +
-      '<div class="section-heading discover-heading"><div><span class="eyebrow">EXPLORE PEOPLE</span><h2>Discover roommates</h2><p class="mu">' + (me ? "Full profiles and matching are available after sign-in." : "Browse limited listing cards. Sign in only when you want to view full details.") + '</p></div>' + (me ? '<a class="text-link" href="#taste">Tune your taste</a>' : '<a class="text-link" href="#auth">Sign in</a>') + '</div>' +
-      '<form class="tools" id="fl"><div class="row"><input name="city" placeholder="City" aria-label="City"><select name="sort" aria-label="Sort"><option value="new">Newest</option><option value="budget">Lowest price (same currency)</option>' + (me ? '<option value="match">Best match</option>' : '') + '</select></div>' +
-      (me ? '<div class="row"><span class="lb">Property</span>' + seg("type", [["", "Any"], ...Object.entries(TYPE)]) + '<span class="lb">Bedrooms</span>' + seg("beds", [["", "Any"], [1, "1"], [2, "2"], [3, "3+"]]) + '</div>' : '') +
-      '<div class="row"><span class="lb">Who</span>' + seg("role", [["", "Everyone"], ["host", "Offering"], ["seeker", "Seeking"]]) + (me ? tog("furn", "Furnished") : "") + '</div></form><div class="grid" id="g">' + sk(6) + '</div>';
-    const cms = await publicContentHtml(); if (cms) app.insertAdjacentHTML("afterbegin", "<div class=\"rm-public-content\">" + cms + "</div>");
-     fill($("#fl"), F); return load();
+    const viewSeq=routeSeq,publicMode=!me;
+    app.innerHTML = '<section class="page-cover discover-cover"><div class="discover-cover-glow discover-cover-glow-one" aria-hidden="true"></div><div class="discover-cover-glow discover-cover-glow-two" aria-hidden="true"></div><div class="discover-cover-copy"><span class="eyebrow">A BETTER WAY TO SHARE A HOME</span><h1>Find a roommate<br><em>who feels like home.</em></h1><p>More than a rent split. Find someone whose routines, priorities and idea of a good home fit yours.</p><div class="discover-cover-actions"><a class="discover-primary" href="#discover-listings">Explore homes <span aria-hidden="true">↓</span></a>'+(publicMode?'<a class="discover-secondary" href="#auth">Join RoomieMatch <span aria-hidden="true">↗</span></a>':'<a class="discover-secondary" href="#taste">Personalize your matches <span aria-hidden="true">↗</span></a>')+'</div><div class="discover-trust"><span>Thoughtful profiles</span><i></i><span>Clear rent ranges</span><i></i><span>Privacy-first browsing</span></div></div><div class="discover-cover-art" aria-hidden="true"><div class="discover-art-sun"></div><div class="discover-art-home"><div class="discover-art-roof"></div><div class="discover-art-window discover-art-window-one"></div><div class="discover-art-window discover-art-window-two"></div><div class="discover-art-door"></div><div class="discover-art-plant discover-art-plant-one"></div><div class="discover-art-plant discover-art-plant-two"></div></div><div class="discover-float discover-float-one"><span>✦</span><div><b>Good energy</b><small>Starts at home</small></div></div><div class="discover-float discover-float-two"><span>⌂</span><div><b>Better together</b><small>One good match away</small></div></div></div></section><div id="rm-public-content" class="rm-public-content"></div><section class="discover-explore" id="discover-listings"><div class="section-heading discover-heading"><div><span class="eyebrow">THE RIGHT PEOPLE, THE RIGHT PLACE</span><h2>Explore roommate listings</h2><p class="mu">'+(publicMode?"A little glimpse of the people and places on RoomieMatch. Full profile details stay private until you sign in.":"Browse listings and find people who fit your lifestyle.")+'</p></div>'+(publicMode?'<a class="discover-heading-cta" href="#auth">Create your profile <span aria-hidden="true">↗</span></a>':'<a class="text-link" href="#taste">Tune your taste</a>')+'</div><form class="tools discover-tools" id="fl"><label class="discover-city-field"><span>City or area</span><input name="city" placeholder="e.g. Faisalabad" aria-label="City or area" autocomplete="address-level2"></label><label class="discover-sort-field"><span>Sort by</span><select name="sort" aria-label="Sort listings"><option value="new">Recently added</option><option value="budget">Lowest price (same currency)</option>'+(me?'<option value="match">Best match</option>':'')+'</select></label><div class="discover-role-field"><span>Looking for</span>'+seg("role",[["","Everyone"],["host","A place to offer"],["seeker","A place to find"]])+'</div>'+(me?'<div class="discover-extra-filters"><span class="lb">Property</span>'+seg("type",[["","Any"],...Object.entries(TYPE)])+'<span class="lb">Bedrooms</span>'+seg("beds",[["","Any"],[1,"1"],[2,"2"],[3,"3+"]])+' '+tog("furn","Furnished")+'</div>':'')+'</form><div class="discover-privacy-note"><span aria-hidden="true">✧</span><p>Public cards show only the city, price range and whether someone is offering or seeking. Personal details remain private.</p></div><div class="grid discover-grid" id="g" aria-live="polite">'+sk(6)+'</div></section>';
+    fill($("#fl"),F);
+    const cmsRequest=publicContentHtml();
+    const listingRequest=load();
+    cmsRequest.then(cms=>{if(viewSeq!==routeSeq)return;const slot=$("#rm-public-content");if(slot)slot.innerHTML=cms;});
+    return Promise.all([cmsRequest,listingRequest]);
   },
 
   async u(id) {
@@ -209,14 +209,25 @@ function paintLearn(s) {
 }
 function publicListingCard(o){
  const fmt=v=>{try{return new Intl.NumberFormat(undefined,{style:"currency",currency:o.currency||"PKR",maximumFractionDigits:0}).format(Number(v)||0);}catch{return (o.currency||"PKR")+" "+Number(v||0).toLocaleString();}};
- const price=Number(o.min)||Number(o.max)?fmt(o.min)+" – "+fmt(o.max)+" / month":"Price not provided";
- const role=o.role==="host"?"Offering a place":"Seeking a place";
- return '<article class="card rm-public-card" data-go="u/'+Number(o.id)+'" role="link" tabindex="0" aria-label="View '+role.toLowerCase()+' listing in '+esc(o.city||"unspecified city")+'"><div class="cb" style="--h:248"><div class="cover-initials">RM</div><span class="rm-public-lock">Sign in for details</span></div><div class="ch"><div class="card-person-meta"><b>Roommate listing</b><span class="card-role '+(o.role==="host"?"is-host":"is-seeker")+'">'+role+'</span><small class="mu">'+esc(o.city||"City not provided")+'</small></div></div><div class="body"><div class="facts"><span>'+esc(price)+'</span></div><small class="mu">Full profile requires Google sign-in.</small></div><div class="ca"><small class="mu">View details</small></div></article>';
+ const price=Number(o.min)||Number(o.max)?fmt(o.min)+" – "+fmt(o.max)+" / month":"Flexible budget";
+ const hosting=o.role==="host",role=hosting?"Offering a home":"Looking for a home";
+ return '<article class="card rm-public-card '+(hosting?"is-host":"is-seeker")+'" data-go="u/'+Number(o.id)+'" role="link" tabindex="0" aria-label="'+role+' in '+esc(o.city||"unspecified city")+'"><div class="rm-public-card-art"><span class="rm-public-card-mark" aria-hidden="true">R<span>M</span></span><span class="rm-public-lock">Private profile</span><span class="rm-public-role">'+role+'</span></div><div class="rm-public-card-content"><div class="rm-public-card-city"><span class="rm-public-pin" aria-hidden="true">⌖</span>'+esc(o.city||"Location not provided")+'</div><h3>A thoughtful roommate match</h3><p>Get to know their lifestyle and home preferences after signing in.</p><div class="rm-public-price"><small>MONTHLY '+(hosting?"RENT":"BUDGET")+'</small><b>'+esc(price)+'</b></div></div><div class="rm-public-card-footer"><span>View private details</span><span aria-hidden="true">↗</span></div></article>';
 }
 async function load() {
- const q=new URLSearchParams(Object.entries(F).filter(([k,v])=>v&&((me)||["city","role","sort"].includes(k))));const g=$("#g");
- try{const L=await api((me?"/people?":"/public/people?")+q);if($("#g")){$("#g").innerHTML=(me?L.map(card):L.map(publicListingCard)).join("")||'<div class="empty"><b>No public listings yet</b><p class="mu">Try another city or check back soon.</p></div>';staggerElements($("#g"));}}
- catch(e){if(g)g.innerHTML='<p class="bad">'+esc(e.message)+'</p>';}
+ const requestSeq=++discoverLoadSeq,viewSeq=routeSeq;
+ const q=new URLSearchParams(Object.entries(F).filter(([k,v])=>v&&((me)||["city","role","sort"].includes(k))));
+ const grid=$("#g");
+ if(!grid)return;
+ grid.innerHTML='<div class="rm-discover-loading" aria-live="polite"><span></span><span></span><span></span></div>';
+ try{
+  const L=await api((me?"/people?":"/public/people?")+q);
+  if(viewSeq!==routeSeq||requestSeq!==discoverLoadSeq||!grid.isConnected)return;
+  grid.innerHTML=(me?L.map(card):L.map(publicListingCard)).join("")||(!me?'<div class="rm-discover-empty"><span>⌂</span><h3>Your next chapter starts here.</h3><p>No public listings match these filters just yet. Try another city, or join RoomieMatch to create your own listing.</p><a href="#auth" class="rm-discover-cta">Create your profile</a></div>':'<div class="empty"><b>No matches yet</b><p class="mu">Try adjusting your filters.</p></div>');
+  staggerElements(grid);
+ }catch(e){
+  if(viewSeq!==routeSeq||requestSeq!==discoverLoadSeq||!grid.isConnected)return;
+  grid.innerHTML='<div class="rm-discover-error"><span>✦</span><b>We couldn’t load listings just now.</b><p>'+esc(e.message)+'</p><button type="button" class="g" data-act="discover-retry">Try again</button></div>';
+ }
 }
 async function convoList(id) {
   convos = await api("/messages");
@@ -394,6 +405,7 @@ document.addEventListener("click", async e => {
   try {
     if(a==="cookie-dismiss"){try{localStorage.setItem("rm_cookie_notice_v1","1");}catch{}const n=$("#cookie-notice");if(n)n.hidden=true;return;}
     if (a === "edit-profile") { const editor = $("#profile-editor"); if (editor) { editor.hidden = false; b.closest(".profile-page-head")?.classList.add("editing"); editor.scrollIntoView({ behavior: "smooth", block: "start" }); } return; }
+     if(a==="discover-retry"){e.preventDefault();return load();}
      if(a==="public-login"){e.preventDefault();location.hash="#auth";return;}
     if (a === "mode") { e.preventDefault(); mode = b.dataset.m || (mode === "login" ? "signup" : "login"); return go(); }
     if(a==="export-data"){const data=await api("/people/me/export");const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="roomiematch-data-"+new Date().toISOString().slice(0,10)+".json";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);toast("Your data export is ready.");return;}
