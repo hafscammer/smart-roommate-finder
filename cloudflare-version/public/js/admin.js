@@ -127,7 +127,6 @@ async function boot() {
     if (location.hash !== "#" + tab) history.pushState(null,"","#"+tab);
     render(tab);
   }));
-  window.addEventListener("hashchange", () => render(location.hash.slice(1) || "overview"));
   window.addEventListener("popstate", () => render(location.hash.slice(1) || "overview"));
   await render(location.hash.slice(1) || "overview");
 }
