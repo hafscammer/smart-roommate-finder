@@ -49,3 +49,6 @@ body{background:radial-gradient(ellipse at 88% 4%,rgba(231,177,160,.30),transpar
 .admin-footer{color:var(--muted);border-color:var(--line)}.logout-button{border-radius:12px}.logout-button:hover{background:rgba(183,125,110,.10);color:var(--rose)}
 #toast{background:var(--plum);color:#fff;border:1px solid rgba(255,255,255,.16);border-radius:14px}
 @media(max-width:720px){.admin-sidebar{background:rgba(246,248,234,.94)}:root[data-theme=dark] .admin-sidebar{background:rgba(29,42,33,.96)}.admin-nav a.active{box-shadow:none}.page-heading{border-radius:19px}}
+
+/* Operational moderation controls */
+.admin-action{border:1px solid var(--line,#ddd);border-radius:8px;padding:7px 10px;background:transparent;color:inherit;font:inherit;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}.admin-action:hover{background:rgba(120,118,238,.10)}.admin-action.danger{color:#b42318;border-color:rgba(180,35,24,.28)}.admin-table select,.admin-table input{max-width:180px;min-width:110px;margin:3px;padding:7px 8px;border:1px solid var(--line,#ddd);border-radius:7px;background:var(--panel,#fff);color:inherit;font:inherit;font-size:12px}.admin-table td{vertical-align:middle}
