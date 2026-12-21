@@ -2,7 +2,8 @@ const json=(data,status=200,headers={})=>Response.json(data,{status,headers:{"Ca
 const adminSet=env=>new Set(String(env?.ADMIN_EMAILS||"").split(",").map(x=>x.trim().toLowerCase()).filter(Boolean));
 const maskPhone=value=>{const n=String(value||"");return n.length>8?n.slice(0,6)+"•".repeat(Math.max(3,n.length-8))+n.slice(-2):n?"••••":"";};
 const csvCell=value=>{let s=String(value??"");if(/^[=+@\-\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
-const csv=(name,rows,columns)=>new Response([columns.map(x=>csvCell(x[0])).join(","),...rows.map(r=>columns.map(x=>csvCell(x[1](r))).join(","))].join("\r\n"),{headers:{"Content-Type":"text/csv;charset=utf-8","Content-Disposition":'attachment; filename="'+name+'"',"Cache-Control":"no-store"}});
+const csv=(name,rows,columns)=>new Response([columns.map(x=>csvCell(x[0])).join(","),...rows.map(r=>columns.map(x=>csvCell(x[1](r))).join(","))].join("\r
+"),{headers:{"Content-Type":"text/csv;charset=utf-8","Content-Disposition":'attachment; filename="'+name+'"',"Cache-Control":"no-store"}});
 let schemaReady=false;
 async function ensureTables(db){
  if(schemaReady)return;
@@ -29,7 +30,8 @@ async function handleExport(request,db){
   requests:{sql:"SELECT id,from_user,to_user,status,created_at FROM requests ORDER BY created_at DESC",cols:[["Request ID",r=>r.id],["From user ID",r=>r.from_user],["To user ID",r=>r.to_user],["Status",r=>r.status],["Created at",r=>new Date(r.created_at).toISOString()]]}},
   messages:{sql:"SELECT id,from_user,to_user,message_text,created_at FROM messages ORDER BY created_at DESC",cols:[["Message ID",r=>r.id],["From user ID",r=>r.from_user],["To user ID",r=>r.to_user],["Message",r=>r.message_text],["Created at",r=>new Date(r.created_at).toISOString()]]}},
   reports:{sql:"SELECT id,data_json FROM reports ORDER BY id DESC",cols:[["Report ID",r=>r.id],["Reporter user ID",r=>parseRow(r).by],["Target user ID",r=>parseRow(r).target],["Reason",r=>parseRow(r).reason],["Status",r=>parseRow(r).status||"open"],["Submitted at",r=>parseRow(r).at?new Date(parseRow(r).at).toISOString():""],["Resolution",r=>parseRow(r).resolution]]}},
-  feedback:{sql:"SELECT id,by_user,target_user,value,created_at FROM feedback ORDER BY created_at DESC",cols:[["Feedback ID",r=>r.id],["User ID",r=>r.by_user],["Target user ID",r=>r.target_user],["Value",r=>r.value],["Created at",r=>new Date(r.created_at).toISOString()]]},\n  audit:{sql:"SELECT id,actor_email,action,target_type,target_id,detail,created_at FROM admin_audit ORDER BY created_at DESC",cols:[["Audit ID",r=>r.id],["Administrator",r=>r.actor_email],["Action",r=>r.action],["Target type",r=>r.target_type],["Target ID",r=>r.target_id],["Details",r=>r.detail],["Created at",r=>new Date(r.created_at).toISOString()]]}}
+  feedback:{sql:"SELECT id,by_user,target_user,value,created_at FROM feedback ORDER BY created_at DESC",cols:[["Feedback ID",r=>r.id],["User ID",r=>r.by_user],["Target user ID",r=>r.target_user],["Value",r=>r.value],["Created at",r=>new Date(r.created_at).toISOString()]]},
+  audit:{sql:"SELECT id,actor_email,action,target_type,target_id,detail,created_at FROM admin_audit ORDER BY created_at DESC",cols:[["Audit ID",r=>r.id],["Administrator",r=>r.actor_email],["Action",r=>r.action],["Target type",r=>r.target_type],["Target ID",r=>r.target_id],["Details",r=>r.detail],["Created at",r=>new Date(r.created_at).toISOString()]]}}
  };
  const spec=specs[dataset];if(!spec)return json({error:"Choose users, listings, requests, messages, reports, feedback or audit."},400);
  const result=await db.prepare(spec.sql).all(),rows=(result.results||[]).filter(spec.filter||(()=>true));
