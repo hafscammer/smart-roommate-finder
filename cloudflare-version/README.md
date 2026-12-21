@@ -1,4 +1,4 @@
-# RoomieMatch — Cloudflare conversion (v3.1.0-cf.1)
+# RoomieMatch — Cloudflare conversion (v3.2.0-cf.2)
 
 This is a separate Cloudflare Workers + D1 conversion. It does not modify the original Express/Python project. It incorporates the v3.1 AI Lab source plus the supplied `roomiematch-feedback-fix.zip` backend patch and `roomiematch-fix-only.zip` frontend patch.
 
@@ -11,12 +11,21 @@ This is a separate Cloudflare Workers + D1 conversion. It does not modify the or
 - Places lookup and distance calculations.
 - Profile photo validation; new photo data URLs are stored in the user's D1 `data_json` (300 KB limit). Existing `/photos/*` files are served from `public/photos`.
 - Basic rule-based moderation and smart-reply suggestions.
-- Honest AI status: this Worker does **not** load the Python scikit-learn `.joblib` models, run Python inference, or retrain models. Feedback is retained in D1 for later offline work.
+- Honest AI status: this Worker does **not** load the Python scikit-learn `.joblib` models or run Python inference locally. Feedback is retained in D1; optional retraining can be delegated to a separately configured Python service.\n- Role-aware administration: `ADMIN_EMAILS` grants the Admin Dashboard and AI Lab to allowlisted accounts. Test Lab remains available to all signed-in users and supports up to 12 private interests per account. Admin overview, user directory, and reports are read-only in this release.
+
+## Admin roles and public demo
+
+- Create the intended administrator account through normal sign-up; do not ship a default admin username or password.
+- Configure the deployed Worker secret with `npx wrangler secret put ADMIN_EMAILS` and enter one or more comma-separated account emails. This server-side allowlist is the only source of admin privileges.
+- Allowlisted users see the Admin Dashboard and AI Lab. Other signed-in users are redirected away from AI Lab.
+- Test Lab is available to all signed-in users. Their interests are saved inside their own D1 user profile and are excluded from public profile responses.
+- Before sharing the demo publicly, configure `RESEND_API_KEY` and `MAIL_FROM` so verification and password-reset links are delivered by email. Without a mail provider the Worker may return development links; do not expose those flows publicly.
+- This feature adds no D1 schema migration and does not require the demo-account cleanup migration. It does not seed demo accounts or modify existing user rows.
 
 ## Deliberate limitations
 
 - SMTP email is not configured by default. Configure `RESEND_API_KEY` and `MAIL_FROM` for email delivery. Without a mail provider, authentication may return development links; do not expose that configuration as a production service.
-- Admin retraining is intentionally disabled on Workers. Model training should run offline or on a separate compute service.
+- The Worker cannot train Python models itself. The optional admin retraining endpoint only works when a separate Python AI service and its service/admin tokens are configured.
 - This Cloudflare conversion is not a security-reviewed production deployment. It includes D1-backed account/IP rate limits and account lockout, but add edge-level abuse controls, a proper email provider, privacy/data export/deletion, and operational monitoring before public use.
 - Durable Objects and D1 have finite free quotas. Stay within Cloudflare's current free allowances; do not enable paid billing unless you explicitly choose to.
 
