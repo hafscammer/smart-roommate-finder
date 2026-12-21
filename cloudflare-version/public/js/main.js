@@ -43,7 +43,8 @@ function nav() {
   side.innerHTML = `<div class="topbar-inner"><a class="logo" href="#home">RoomieMatch</a><nav class="topnav" aria-label="Main navigation">${L.map(([h, l, i, n]) => `<a class="nl ${p === h || (h === "discover" && p === "u") ? "on" : ""}" href="${h === "admin" ? "/admin.html" : "#" + h}" title="${esc(l)}" aria-label="${esc(l)}">${ic(i)}<span>${l}</span>${n ? `<em class="bd">${n}</em>` : ""}</a>`).join("")}</nav><div class="topbar-actions"><a class="top-upload" href="#profile">Edit profile</a><a class="top-user" href="#profile" title="My profile">${avatar(me, "sm")}<span>${esc(me.name.split(" ")[0])}</span></a></div></div>`;
   paintSidebarToggle();
 }
-async function publicContentHtml(){try{const items=await api("/public/content");return (items||[]).map(x=>"<article class=\"rm-cms-card "+esc(x.kind)+"\">"+(x.image_url?"<img src=\""+esc(x.image_url)+"\" alt=\"\" loading=\"lazy\">":"")+"<div><small>"+esc(x.kind)+"</small><b>"+esc(x.title)+"</b><p>"+esc(x.body)+"</p>"+(x.cta_url&&x.cta_label?"<a href=\""+esc(x.cta_url)+"\" target=\"_blank\" rel=\"noopener noreferrer\">"+esc(x.cta_label)+"</a>":"")+"</div></article>").join("");}catch{return "";}}\nasync function badges() {
+async function publicContentHtml(){try{const items=await api("/public/content");return (items||[]).map(x=>"<article class=\"rm-cms-card "+esc(x.kind)+"\">"+(x.image_url?"<img src=\""+esc(x.image_url)+"\" alt=\"\" loading=\"lazy\">":"")+"<div><small>"+esc(x.kind)+"</small><b>"+esc(x.title)+"</b><p>"+esc(x.body)+"</p>"+(x.cta_url&&x.cta_label?"<a href=\""+esc(x.cta_url)+"\" target=\"_blank\" rel=\"noopener noreferrer\">"+esc(x.cta_label)+"</a>":"")+"</div></article>").join("");}catch{return "";}}
+async function badges() {
   try { const [r, m, s, n] = await Promise.all([api("/requests"), api("/messages/unread"), api("/ai/status"), api("/notifications")]); AIS = s; B.req = r.incoming.filter(q => q.status === "pending").length; B.msg = m.n; nav(); for (const item of (n.items||[]).filter(x=>!x.read_at).reverse()) { toast(`${item.title}: ${item.body}`); await api(`/notifications/${item.id}/read`, "POST", {}); } } catch (e) {}
 }
 
@@ -77,7 +78,8 @@ const views = {
   async home() {
     app.innerHTML = `<section class="home-after"><div id="rm-public-content" class="rm-public-content"></div><div class="home-intro"><span class="eyebrow">YOUR ROOMMATE JOURNEY</span><h2>Good living starts<br><em>with the right fit.</em></h2><p>Welcome back, ${esc(me.name.split(" ")[0])}. Here is what is happening in your search.</p></div><div class="mast-stats" id="st"></div><div id="cp"></div><div class="section-heading"><div><span class="eyebrow">CURATED FOR YOU</span><h2>Top matches</h2><p class="mu">People whose routines, priorities and home preferences line up with yours.</p></div><a class="text-link" href="#discover">Explore all matches ${ic("search")}</a></div><div class="grid" id="g">${sk(3)}</div></section>`;
     const [L] = await Promise.all([api("/people?sort=match"), badges()]), top = L.filter(o => !o.match.block);
-    if (!$("#st")) return;\n     $("#rm-public-content").innerHTML = await publicContentHtml();\n     $("#rm-public-content").innerHTML = await publicContentHtml();
+    if (!$("#st")) return;
+     $("#rm-public-content").innerHTML = await publicContentHtml();
     $("#st").innerHTML = [["Strong matches", top.filter(o => o.match.s >= 75).length, "discover"], ["Requests waiting", B.req, "requests"], ["Unread messages", B.msg, "chat"]].map(([l, n, h]) => `<a class="stat" href="#${h}"><b data-count-to="${n}">0</b><small class="mu">${l}</small></a>`).join("");
     const pc = complete(me); $("#cp").innerHTML = pc < 100 ? `<div class="note"><b>Your profile is ${pc}% complete.</b> A full profile gets better matches. <a href="#profile">Finish it now</a><div class="mt"><i style="width:${pc}%"></i></div></div>` : "";
     if ((me.taste_n || 0) < 6) $("#cp").insertAdjacentHTML("beforeend", '<div class="note"><b>Personalize your matching preferences.</b> Two minutes in <a href="#taste">Taste Lab</a> and Discover starts ordering people the way you would.</div>');
@@ -90,7 +92,8 @@ const views = {
       '<form class="tools" id="fl"><div class="row"><input name="city" placeholder="City" aria-label="City"><select name="sort" aria-label="Sort"><option value="new">Newest</option><option value="budget">Lowest price (same currency)</option>' + (me ? '<option value="match">Best match</option>' : '') + '</select></div>' +
       (me ? '<div class="row"><span class="lb">Property</span>' + seg("type", [["", "Any"], ...Object.entries(TYPE)]) + '<span class="lb">Bedrooms</span>' + seg("beds", [["", "Any"], [1, "1"], [2, "2"], [3, "3+"]]) + '</div>' : '') +
       '<div class="row"><span class="lb">Who</span>' + seg("role", [["", "Everyone"], ["host", "Offering"], ["seeker", "Seeking"]]) + (me ? tog("furn", "Furnished") : "") + '</div></form><div class="grid" id="g">' + sk(6) + '</div>';
-    const cms = await publicContentHtml(); if (cms) app.insertAdjacentHTML("afterbegin", "<div class=\"rm-public-content\">" + cms + "</div>");\n     fill($("#fl"), F); return load();
+    const cms = await publicContentHtml(); if (cms) app.insertAdjacentHTML("afterbegin", "<div class=\"rm-public-content\">" + cms + "</div>");
+     fill($("#fl"), F); return load();
   },
 
   async u(id) {
@@ -456,7 +459,8 @@ onEvent(async e => { // live events from the WebSocket
   if (e.type === "typing" && p === "chat" && +a === e.from) { const ty = $("#ty"); if (ty) { ty.hidden = false; clearTimeout(typingT); typingT = setTimeout(() => (ty.hidden = true), 3000); } }
   if (e.type === "read" && p === "chat" && +a === e.by) thread(+a, true);
   if ((e.type === "message_updated" || e.type === "message_deleted") && p === "chat" && (+a === e.message.from || +a === e.message.to)) { await convoList(a); await thread(+a, true); }
-  if (e.type === "admin_announcement") { badges(); }\n   if (e.type === "request") { toast(`${e.from.name} sent you a connection request`); badges(); if (p === "requests") go(); }
+  if (e.type === "admin_announcement") { badges(); }
+   if (e.type === "request") { toast(`${e.from.name} sent you a connection request`); badges(); if (p === "requests") go(); }
   if (e.type === "accepted" || e.type === "declined") { toast(e.type === "accepted" ? `${e.by.name} accepted your request. You can message them now.` : `${e.by.name} declined your request.`); badges(); if (p === "requests" || (p === "u" && +a === e.by.id)) go(); }
 });
 paintTheme(); paintSidebarToggle();
