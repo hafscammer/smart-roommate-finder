@@ -1,6 +1,6 @@
 # Google OAuth + required phone number (Cloudflare version)
 
-This release replaces email/password signup and login in the Cloudflare Worker with Google Identity Services, validated server-side, plus Cloudflare Turnstile. Every account must have a syntactically valid international phone number in E.164 format. Phone ownership is **not verified** in this release; WhatsApp verification is intentionally postponed.
+This Cloudflare release uses Google Identity Services, validated server-side, plus Cloudflare Turnstile and WhatsApp OTP. Every member account must verify its E.164 phone number during signup; logins from untrusted or expired devices also require WhatsApp OTP. Trusted devices remain valid for 30 days. See [WhatsApp OTP authentication](whatsapp-otp-auth.md) for provider setup and security details.
 
 ## Required Worker secrets
 
@@ -42,9 +42,9 @@ Use your exact production hostname, such as `roomiematch-api.wick28743.workers.d
 - Must be entered in E.164 format, including `+` and country code (example: `+923001234567`).
 - D1 enforces uniqueness through a partial unique index.
 - Common placeholder patterns and repeated-digit numbers are rejected.
-- This is format validation only. It does not prove that the user owns or can receive messages at the number.
+- Signup and untrusted-device login verify phone ownership through the approved WhatsApp authentication template.
 - The number is stored privately in the user's D1 profile, returned only to that same user, and omitted from public profile/discovery responses. The admin directory receives a masked value only.
-- SMS and WhatsApp OTP are not enabled. Listing, roommate request, and chat actions remain available once the required number is present.
+- Existing accounts are prompted to verify their stored phone number on their next sign-in. Listing, roommate request, and chat actions require a verified phone.
 
 ## Existing accounts and compatibility
 

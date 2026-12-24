@@ -1,4 +1,4 @@
-> **Authentication update (Cloudflare Worker):** Google OAuth + Cloudflare Turnstile now replace email/password signup and login. A unique E.164 phone number is mandatory, but phone ownership is not verified yet. SMS/WhatsApp OTP is intentionally deferred. Configure `GOOGLE_CLIENT_ID`, `TURNSTILE_SITE_KEY`, and `TURNSTILE_SECRET_KEY` Worker secrets using [the setup guide](docs/google-oauth-turnstile-setup.md) before deploying.
+> **Authentication update (Cloudflare Worker):** Google OAuth + Cloudflare Turnstile are combined with WhatsApp OTP for signup and untrusted-device login. Trusted devices expire after 30 days and can be revoked from Profile → Security. Configure the Google, Turnstile and WhatsApp Worker secrets using [the setup guide](docs/google-oauth-turnstile-setup.md) and [WhatsApp OTP guide](docs/whatsapp-otp-auth.md) before deploying.
 
 # RoomieMatch — Cloudflare conversion (v3.3.0-cf.0)
 
@@ -24,7 +24,7 @@ This is a separate Cloudflare Workers + D1 conversion. It does not modify the or
 - Configure the deployed Worker secret with `npx wrangler secret put ADMIN_EMAILS` and enter one or more comma-separated account emails. This server-side allowlist is the only source of admin privileges.
 - Allowlisted users see the Admin Dashboard and AI Lab. Other signed-in users are redirected away from AI Lab.
 - Test Lab is available to all signed-in users. Their interests are saved inside their own D1 user profile and are excluded from public profile responses.
-- Google OAuth + Turnstile are now required for Cloudflare authentication. See `docs/google-oauth-turnstile-setup.md`; do not deploy until all required Worker secrets are configured.
+- Google OAuth + Turnstile + WhatsApp OTP are required for member authentication. See the setup guides; do not deploy until all required Worker secrets and an approved authentication template are configured.
 - This feature adds no D1 schema migration and does not require the demo-account cleanup migration. It does not seed demo accounts or modify existing user rows.
 
 ## Deliberate limitations
@@ -70,7 +70,7 @@ Paste the same strong secret used by the existing migration if preserving active
 
 ## API coverage
 
-- `POST /api/auth/login`, `POST /api/auth/signup`, `GET /api/auth/me`
+- `POST /api/auth/google`, `POST /api/auth/otp/verify`, `POST /api/auth/otp/resend`, `GET /api/auth/me`, `GET /api/auth/devices`, `DELETE /api/auth/devices/:id`, `POST /api/auth/logout-all`
 - `POST /api/auth/verify`, `/resend`, `/forgot`, `/reset` (email-dependent routes explicitly return unavailable status)
 - `GET /api/public/people` (limited public listing cards only; full public detail returns 401)
 - `GET /api/people/me/export`, `DELETE /api/people/me`
