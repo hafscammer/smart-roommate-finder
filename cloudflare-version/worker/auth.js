@@ -36,6 +36,7 @@ async function issueOtp(db,request,env,{userId,email,googleSub,phone,purpose,pro
  if(!env.OTP_PEPPER)return {ok:false,status:503,error:"WhatsApp verification is not configured."};
  if(!await rateLimit(db,request,"otp-phone:"+phone,5,3600000,true)||!await rateLimit(db,request,"otp-ip",10,3600000))return {ok:false,status:429,error:"Too many verification messages. Please wait before trying again."};
  const now=Date.now(),challengeId=randomSecret(),code=generateOtp(),otpHash=await hmac(env.OTP_PEPPER,challengeId+":"+code),expires=now+300000;
+ await db.prepare("UPDATE otp_challenges SET consumed_at=? WHERE lower(email)=? AND consumed_at IS NULL").bind(now,email.toLowerCase()).run();
  await db.prepare("INSERT INTO otp_challenges(challenge_id,user_id,email,google_sub,phone_e164,purpose,otp_hash,profile_json,attempts,max_attempts,send_count,last_sent_at,expires_at,created_at) VALUES(?,?,?,?,?,?,?,?,0,5,1,?,?,?)").bind(challengeId,userId||null,email,googleSub,phone,purpose,otpHash,JSON.stringify(profile||{}),now,expires,now).run();
  const sent=await sendWhatsAppOtp(env,phone,code);
  if(!sent.ok){await db.prepare("DELETE FROM otp_challenges WHERE challenge_id=?").bind(challengeId).run();return {ok:false,status:sent.configured?502:503,error:sent.error};}
