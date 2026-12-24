@@ -58,6 +58,7 @@ async function finishOtp(db,env,challenge,request){
   await db.prepare("UPDATE users SET data_json=? WHERE id=?").bind(JSON.stringify(current),user.id).run();user={...user,data_json:JSON.stringify(current)};
  }
  const deviceToken=randomSecret()+randomSecret(),deviceHash=await sha256(deviceToken),deviceId=randomSecret(),ua=String(request.headers.get("user-agent")||"Unknown device").replace(/[\r\n\t]/g," ").slice(0,120);
+ await db.prepare("DELETE FROM trusted_devices WHERE user_id=? AND id IN (SELECT id FROM trusted_devices WHERE user_id=? AND revoked_at IS NULL ORDER BY last_used_at DESC LIMIT -1 OFFSET 9)").bind(user.id,user.id).run();
  await db.prepare("INSERT INTO trusted_devices(id,user_id,token_hash,device_label,created_at,last_used_at,expires_at,revoked_at) VALUES(?,?,?,?,?,?,?,NULL)").bind(deviceId,user.id,deviceHash,ua,now,now,now+30*86400000).run();
  const session=await signToken({uid:user.id,tv:Number(user.token_version||0)},env.JWT_SECRET);
  return secureSessionJson({user:roleUser(user,env),trustedDevice:true},session,deviceToken);
