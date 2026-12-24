@@ -5,7 +5,7 @@ export async function sendWhatsAppOtp(env, phoneE164, code) {
   const phoneNumberId = String(env.WHATSAPP_PHONE_NUMBER_ID || "").trim();
   const accessToken = String(env.WHATSAPP_ACCESS_TOKEN || "").trim();
   const templateName = String(env.WHATSAPP_OTP_TEMPLATE_NAME || "").trim();
-  const language = String(env.WHATSAPP_OTP_TEMPLATE_LANGUAGE || "en").trim();
+  const language = String(env.WHATSAPP_OTP_TEMPLATE_LANGUAGE || "en_US").trim();
 
   if (!GRAPH_VERSION_RE.test(version) || !phoneNumberId || !accessToken || !templateName) {
     return { ok: false, configured: false, error: "WhatsApp OTP delivery is not configured." };
