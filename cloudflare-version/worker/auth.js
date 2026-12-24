@@ -18,7 +18,7 @@ export function publicUser(row){const p=JSON.parse(row.data_json||"{}");if(p.gen
 const adminEmails=env=>String(env?.ADMIN_EMAILS||"").split(",").map(x=>x.trim().toLowerCase()).filter(Boolean);
 const roleUser=(row,env)=>{const p=JSON.parse(row.data_json||"{}");return {...publicUser(row),phone:p.phone||"",phoneVerified:p.phoneVerified===true,isAdmin:adminEmails(env).includes(String(row.email||"").toLowerCase())};};
 export function publicProfile(row){const p=publicUser(row);for(const key of ["email","saved","blocked","interests","termsVersion","termsAcceptedAt","publicListing","suspended","suspensionReason","suspendedAt","suspendedBy","deleted","deletedAt"])delete p[key];return p;}
-export async function authenticate(request,env){const cookie=request.headers.get("cookie")||"",token=cookie.split(";").map(x=>x.trim()).find(x=>x.startsWith("__Host-rm_session="))?.slice("__Host-rm_session=".length)||"";const p=await verifyToken(token,env.JWT_SECRET);if(!p?.uid)return null;const row=await env.roomiematch_db.prepare("SELECT id,email,token_version,data_json FROM users WHERE id=?").bind(p.uid).first();if(!row||Number(row.token_version||0)!==Number(p.tv||0))return null;const profile=JSON.parse(row.data_json||"{}");if(profile.suspended===true||profile.deleted===true)return null;if(profile.phoneVerified!==true&&!adminEmails(env).includes(String(row.email||"").toLowerCase()))return null;return row;}
+export async function authenticate(request,env){const cookie=request.headers.get("cookie")||"",token=cookie.split(";").map(x=>x.trim()).find(x=>x.startsWith("__Host-rm_session="))?.slice("__Host-rm_session=".length)||"";const p=await verifyToken(token,env.JWT_SECRET);if(!p?.uid)return null;const row=await env.roomiematch_db.prepare("SELECT id,email,token_version,data_json FROM users WHERE id=?").bind(p.uid).first();if(!row||Number(row.token_version||0)!==Number(p.tv||0))return null;const profile=JSON.parse(row.data_json||"{}");if(profile.suspended===true||profile.deleted===true)return null;if(profile.phoneVerified!==true)return null;return row;}
 const pwOk=p=>typeof p==="string"&&p.length>=15&&p.length<=128&&new TextEncoder().encode(p).length<=1024;
 let limitsReady=false;
 async function rateLimit(db,request,key,max,windowMs,global=false){if(!limitsReady){await db.prepare("CREATE TABLE IF NOT EXISTS auth_limits (bucket TEXT PRIMARY KEY, count INTEGER NOT NULL, reset_at INTEGER NOT NULL)").run();limitsReady=true;}const ip=request.headers.get("cf-connecting-ip")||"unknown",raw=global?key:`${ip}:${key}`,digest=await crypto.subtle.digest("SHA-256",enc.encode(raw)),bucket=hex(digest),now=Date.now(),row=await db.prepare("SELECT count,reset_at FROM auth_limits WHERE bucket=?").bind(bucket).first();if(!row||Number(row.reset_at)<=now){await db.prepare("INSERT INTO auth_limits(bucket,count,reset_at) VALUES(?,1,?) ON CONFLICT(bucket) DO UPDATE SET count=1,reset_at=excluded.reset_at").bind(bucket,now+windowMs).run();return true;}if(Number(row.count)>=max)return false;await db.prepare("UPDATE auth_limits SET count=count+1 WHERE bucket=?").bind(bucket).run();return true;}
@@ -77,19 +77,14 @@ export async function handleAuth(request,env,path){const db=env.roomiematch_db,m
   if(u&&profile?.googleSub&&profile.googleSub!==identity.sub)return json({error:"This Google identity is not linked to this RoomieMatch account."},403);
   if(profile?.suspended===true||profile?.deleted===true)return json({error:"This account is currently unavailable. Contact RoomieMatch support if you believe this is a mistake."},403);
   const phone=String(body.phone||"").trim(),gender=String(body.gender||""),isAdminEmail=adminEmails(env).includes(identity.email);
-  if(!isAdminEmail&&(!profile||!validPhone(profile.phone))){
+  if(!profile||!validPhone(profile.phone)){
    if(!phone||!validPhone(phone))return json({profileRequired:true,name:profile?.name||identity.name,email:identity.email,error:"Add a valid international phone number to continue."});
-   if(!["male","female"].includes(gender))return json({profileRequired:true,name:profile?.name||identity.name,email:identity.email,error:"Choose your gender to continue."});
+   if(!isAdminEmail&&!["male","female"].includes(gender))return json({profileRequired:true,name:profile?.name||identity.name,email:identity.email,error:"Choose your gender to continue."});
    const duplicate=await db.prepare("SELECT id FROM users WHERE json_extract(data_json,'$.phone')=? AND id<>? LIMIT 1").bind(phone,u?.id||0).first();
    if(duplicate)return json({error:"That phone number is already associated with another RoomieMatch account."},409);
   }
   if(!u){
    profile=initialProfile(identity.name||"RoomieMatch user",gender,phone,identity.sub);
-   if(isAdminEmail){
-    const id=Number((await db.prepare("SELECT COALESCE(MAX(id),0)+1 AS id FROM users").first()).id);
-    await db.prepare("INSERT INTO users(id,email,pass_hash,fails,lock_until,token_version,data_json) VALUES(?,?,?,0,0,0,?)").bind(id,identity.email,"",JSON.stringify(profile)).run();
-    u={id,email:identity.email,data_json:JSON.stringify(profile),token_version:0};
-   }
   }else{
    profile=profile||{};if(!validPhone(profile.phone)){profile.phone=phone;profile.phoneVerified=false;}
    if(!profile.gender)profile.gender=gender;
@@ -97,7 +92,6 @@ export async function handleAuth(request,env,path){const db=env.roomiematch_db,m
    await db.prepare("UPDATE users SET data_json=? WHERE id=?").bind(JSON.stringify(profile),u.id).run();u={...u,data_json:JSON.stringify(profile)};
   }
 
-  if(isAdminEmail){const token=await signToken({uid:u.id,tv:Number(u.token_version||0)},env.JWT_SECRET);return sessionJson({user:roleUser(u,env)},token);}
   const currentProfile=u?JSON.parse(u.data_json||"{}"):profile;
   if(u&&currentProfile.phoneVerified===true){
    const deviceToken=cookieValue(request,"__Host-rm_device");
