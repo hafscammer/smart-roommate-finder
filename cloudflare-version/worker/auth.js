@@ -63,7 +63,8 @@ async function finishOtp(db,env,challenge,request){
  return secureSessionJson({user:roleUser(user,env),trustedDevice:true},session,deviceToken);
 }
 
-export async function handleAuth(request,env,path){const db=env.roomiematch_db,method=request.method,disabled=["/api/auth/password-signup","/api/auth/password-login","/api/auth/password-reset/request","/api/auth/password-reset/verify","/api/auth/password-reset/complete","/api/auth/login","/api/auth/signup","/api/auth/forgot","/api/auth/reset","/api/auth/verify","/api/auth/resend","/api/auth/admin-login","/api/auth/admin-password"];if(method==="POST"&&disabled.includes(path))return json({error:"Google sign-in is required. Email and password authentication is disabled."},410);let body={};if(method==="POST"&&path!=="/api/auth/logout"){try{body=await request.json();}catch{return json({error:"Invalid request body."},400);}}
+export async function handleAuth(request,env,path){const db=env.roomiematch_db,method=request.method,origin=request.headers.get("Origin"),disabled=["/api/auth/password-signup","/api/auth/password-login","/api/auth/password-reset/request","/api/auth/password-reset/verify","/api/auth/password-reset/complete","/api/auth/login","/api/auth/signup","/api/auth/forgot","/api/auth/reset","/api/auth/verify","/api/auth/resend","/api/auth/admin-login","/api/auth/admin-password"];if(method==="POST"&&disabled.includes(path))return json({error:"Google sign-in is required. Email and password authentication is disabled."},410);let body={};if(method==="POST"&&path!=="/api/auth/logout"){try{body=await request.json();}catch{return json({error:"Invalid request body."},400);}}
+ if(["POST","PUT","PATCH","DELETE"].includes(method)&&origin){try{if(new URL(origin).origin!==new URL(request.url).origin)return json({error:"Cross-origin request blocked."},403);}catch{return json({error:"Invalid request origin."},403);}}
  if(path==="/api/auth/config"&&method==="GET")return json({googleClientId:env.GOOGLE_CLIENT_ID||"",turnstileSiteKey:env.TURNSTILE_SITE_KEY||""});
  if(path==="/api/auth/google"&&method==="POST"){
   if(!await rateLimit(db,request,"google-auth",20,900000))return json({error:"Too many sign-in attempts. Please wait and try again."},429);
@@ -71,6 +72,7 @@ export async function handleAuth(request,env,path){const db=env.roomiematch_db,m
   const identity=await verifyGoogleCredential(env,body.credential);if(identity.error)return json({error:identity.error},identity.status);
   let u=await db.prepare("SELECT * FROM users WHERE lower(email)=?").bind(identity.email).first();
   let profile=u?JSON.parse(u.data_json||"{}"):null;
+  if(u&&profile?.googleSub&&profile.googleSub!==identity.sub)return json({error:"This Google identity is not linked to this RoomieMatch account."},403);
   if(profile?.suspended===true||profile?.deleted===true)return json({error:"This account is currently unavailable. Contact RoomieMatch support if you believe this is a mistake."},403);
   const phone=String(body.phone||"").trim(),gender=String(body.gender||""),isAdminEmail=adminEmails(env).includes(identity.email);
   if(!isAdminEmail&&(!profile||!validPhone(profile.phone))){
@@ -108,17 +110,21 @@ export async function handleAuth(request,env,path){const db=env.roomiematch_db,m
   if(!challenge||challenge.consumed_at||Number(challenge.expires_at)<=Date.now())return json({error:"This verification code has expired. Request a new one."},410);
   if(Number(challenge.attempts)>=Number(challenge.max_attempts))return json({error:"Too many incorrect codes. Request a new one."},429);
   const candidate=await hmac(env.OTP_PEPPER||"",challengeId+":"+code),a=enc.encode(candidate),b=enc.encode(challenge.otp_hash||"");let diff=a.length^b.length;for(let i=0;i<Math.min(a.length,b.length);i++)diff|=a[i]^b[i];
-  if(diff!==0){const attempts=Number(challenge.attempts)+1;await db.prepare("UPDATE otp_challenges SET attempts=?,consumed_at=CASE WHEN ?>=max_attempts THEN ? ELSE consumed_at END WHERE challenge_id=? AND consumed_at IS NULL").bind(attempts,attempts,Date.now(),challengeId).run();return json({error:attempts>=Number(challenge.max_attempts)?"Too many incorrect codes. Request a new one.":"That code is incorrect. Please try again.",attemptsRemaining:Math.max(0,Number(challenge.max_attempts)-attempts)},attempts>=Number(challenge.max_attempts)?429:400);}
+  if(diff!==0){const attempts=Number(challenge.attempts)+1;await db.prepare("UPDATE otp_challenges SET attempts=attempts+1,consumed_at=CASE WHEN attempts+1>=max_attempts THEN ? ELSE consumed_at END WHERE challenge_id=? AND consumed_at IS NULL").bind(Date.now(),challengeId).run();return json({error:attempts>=Number(challenge.max_attempts)?"Too many incorrect codes. Request a new one.":"That code is incorrect. Please try again.",attemptsRemaining:Math.max(0,Number(challenge.max_attempts)-attempts)},attempts>=Number(challenge.max_attempts)?429:400);}
   const consumed=await db.prepare("UPDATE otp_challenges SET consumed_at=? WHERE challenge_id=? AND consumed_at IS NULL AND expires_at>? AND attempts<max_attempts").bind(Date.now(),challengeId,Date.now()).run();if(!Number(consumed.meta?.changes||0))return json({error:"This code has already been used or has expired."},409);
   return await finishOtp(db,env,challenge,request);
  }
  if(path==="/api/auth/otp/resend"&&method==="POST"){
   const challengeId=String(body.challengeId||"");const challenge=await db.prepare("SELECT * FROM otp_challenges WHERE challenge_id=?").bind(challengeId).first();
   if(!challenge||challenge.consumed_at||Number(challenge.expires_at)<=Date.now())return json({error:"This verification request has expired. Start again."},410);
-  const now=Date.now();if(now-Number(challenge.last_sent_at||0)<60000)return json({error:"Please wait before requesting another code."},429);if(Number(challenge.send_count)>=5)return json({error:"You have reached the resend limit. Start again later."},429);
+  const now=Date.now();
   if(!await rateLimit(db,request,"otp-phone:"+challenge.phone_e164,5,3600000,true)||!await rateLimit(db,request,"otp-ip",10,3600000))return json({error:"Too many verification messages. Please wait."},429);
-  const code=generateOtp(),otpHash=await hmac(env.OTP_PEPPER||"",challengeId+":"+code);await db.prepare("UPDATE otp_challenges SET otp_hash=?,attempts=0,send_count=send_count+1,last_sent_at=?,expires_at=? WHERE challenge_id=? AND consumed_at IS NULL").bind(otpHash,now,now+300000,challengeId).run();
-  const sent=await sendWhatsAppOtp(env,challenge.phone_e164,code);if(!sent.ok)return json({error:sent.error},sent.configured?502:503);return json({success:true,expiresAt:now+300000});
+  const code=generateOtp(),otpHash=await hmac(env.OTP_PEPPER||"",challengeId+":"+code);
+  const reserved=await db.prepare("UPDATE otp_challenges SET otp_hash=?,send_count=send_count+1,last_sent_at=?,expires_at=? WHERE challenge_id=? AND consumed_at IS NULL AND last_sent_at<=? AND send_count<5").bind(otpHash,now,now+300000,challengeId,now-60000).run();
+  if(!Number(reserved.meta?.changes||0))return json({error:"Please wait before requesting another code, or start again if the resend limit was reached."},429);
+  const sent=await sendWhatsAppOtp(env,challenge.phone_e164,code);
+  if(!sent.ok){await db.prepare("UPDATE otp_challenges SET consumed_at=? WHERE challenge_id=? AND consumed_at IS NULL").bind(Date.now(),challengeId).run();return json({error:sent.error},sent.configured?502:503);}
+  return json({success:true,expiresAt:now+300000});
  }
  if(path==="/api/auth/devices"&&method==="GET"){const user=await authenticate(request,env);if(!user)return json({error:"Please log in again."},401);const rows=await db.prepare("SELECT id,device_label,created_at,last_used_at,expires_at FROM trusted_devices WHERE user_id=? AND revoked_at IS NULL AND expires_at>? ORDER BY last_used_at DESC").bind(user.id,Date.now()).all();return json({devices:rows.results||[]});}
  const revokeDevice=path.match(/^\/api\/auth\/devices\/([a-f0-9]{48})$/);
