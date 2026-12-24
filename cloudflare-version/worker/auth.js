@@ -85,6 +85,11 @@ export async function handleAuth(request,env,path){const db=env.roomiematch_db,m
   }
   if(!u){
    profile=initialProfile(identity.name||"RoomieMatch user",gender,phone,identity.sub);
+   if(isAdminEmail){
+    const id=Number((await db.prepare("SELECT COALESCE(MAX(id),0)+1 AS id FROM users").first()).id);
+    await db.prepare("INSERT INTO users(id,email,pass_hash,fails,lock_until,token_version,data_json) VALUES(?,?,?,0,0,0,?)").bind(id,identity.email,"",JSON.stringify(profile)).run();
+    u={id,email:identity.email,data_json:JSON.stringify(profile),token_version:0};
+   }
   }else{
    profile=profile||{};if(!validPhone(profile.phone)){profile.phone=phone;profile.phoneVerified=false;}
    if(!profile.gender)profile.gender=gender;
