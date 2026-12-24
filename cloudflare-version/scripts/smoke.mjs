@@ -50,7 +50,7 @@ const interestGet=await handleTaste(new Request('https://test.local/api/taste/in
 assert.deepEqual((await interestGet.json()).interests,['Gaming','Cooking','Hiking']);
 const invalidInterest=await handleTaste(new Request('https://test.local/api/taste/interests',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({interests:'not-an-array'})}),tasteEnv,'/api/taste/interests',tasteRow);
 assert.equal(invalidInterest.status,400);
-const authRow={id:47,email:'admin@example.test',token_version:0,data_json:JSON.stringify({name:'Admin Fixture'})};
+const authRow={id:47,email:'admin@example.test',token_version:0,data_json:JSON.stringify({name:'Admin Fixture',phoneVerified:true})};
 const authEnv={JWT_SECRET:'unit-test-secret-at-least-32-characters',ADMIN_EMAILS:'admin@example.test',roomiematch_db:{prepare:()=>({bind:()=>({first:async()=>authRow})})}};
 const legacyAuthPaths=[
  "/api/auth/password-signup",
