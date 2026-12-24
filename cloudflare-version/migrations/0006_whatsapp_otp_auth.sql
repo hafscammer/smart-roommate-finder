@@ -11,6 +11,8 @@ CREATE TABLE IF NOT EXISTS otp_challenges (
   profile_json TEXT NOT NULL DEFAULT '{}',
   attempts INTEGER NOT NULL DEFAULT 0,
   max_attempts INTEGER NOT NULL DEFAULT 5,
+  send_count INTEGER NOT NULL DEFAULT 1,
+  last_sent_at INTEGER NOT NULL,
   expires_at INTEGER NOT NULL,
   consumed_at INTEGER,
   created_at INTEGER NOT NULL
