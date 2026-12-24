@@ -81,9 +81,6 @@ export async function handleAuth(request,env,path){const db=env.roomiematch_db,m
   }
   if(!u){
    profile=initialProfile(identity.name||"RoomieMatch user",gender,phone,identity.sub);
-   const id=Number((await db.prepare("SELECT COALESCE(MAX(id),0)+1 AS id FROM users").first()).id);
-   await db.prepare("INSERT INTO users(id,email,pass_hash,fails,lock_until,token_version,data_json) VALUES(?,?,?,0,0,0,?)").bind(id,identity.email,"",JSON.stringify(profile)).run();
-   u={id,email:identity.email,data_json:JSON.stringify(profile),token_version:0};
   }else{
    profile=profile||{};if(!validPhone(profile.phone)){profile.phone=phone;profile.phoneVerified=false;}
    if(!profile.gender)profile.gender=gender;
@@ -92,8 +89,8 @@ export async function handleAuth(request,env,path){const db=env.roomiematch_db,m
   }
 
   if(isAdminEmail){const token=await signToken({uid:u.id,tv:Number(u.token_version||0)},env.JWT_SECRET);return sessionJson({user:roleUser(u,env)},token);}
-  const currentProfile=JSON.parse(u.data_json||"{}");
-  if(currentProfile.phoneVerified===true){
+  const currentProfile=u?JSON.parse(u.data_json||"{}"):profile;
+  if(u&&currentProfile.phoneVerified===true){
    const deviceToken=cookieValue(request,"__Host-rm_device");
    if(deviceToken){const deviceHash=await sha256(deviceToken),trusted=await db.prepare("SELECT id FROM trusted_devices WHERE user_id=? AND token_hash=? AND revoked_at IS NULL AND expires_at>?").bind(u.id,deviceHash,Date.now()).first();
     if(trusted){await db.prepare("UPDATE trusted_devices SET last_used_at=? WHERE id=?").bind(Date.now(),trusted.id).run();const token=await signToken({uid:u.id,tv:Number(u.token_version||0)},env.JWT_SECRET);return sessionJson({user:roleUser(u,env),trustedDevice:true},token);}
