@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { all, forCity, km, valid } from '../worker/places.js';
 import { tags, topTags, match, rent, extract, moderate, suggest, status } from '../worker/ai.js';
-import { hashPassword, verifyPassword, signToken, verifyToken, publicUser, publicProfile, handleAuth } from '../worker/auth.js';
+import { hashPassword, verifyPassword, signToken, verifyToken, publicUser, publicProfile, handleAuth, authenticate } from '../worker/auth.js';
 import { handleTaste } from '../worker/taste.js';
 import { handlePeople } from '../worker/people.js';
 import { handleAdmin } from '../worker/admin.js';
 import { handlePublicPeople } from '../worker/people.js';
 import bcrypt from 'bcryptjs';
+import { sendWhatsAppOtp } from '../worker/whatsapp.js';
 assert.equal(all.length,40);
 assert.equal(forCity('faisalabad').length,8);
 assert.equal(valid('fsd-d-ground'),true);
@@ -22,6 +23,7 @@ assert.equal(moderate('Hello, nice to meet you.').action,'allow');
 assert.equal(moderate('Send me money for a guaranteed profit').action,'block');
 assert.ok(suggest('hello',a).suggestions.length>0);
 assert.equal(status().mlInference,false);
+const noWhatsAppConfig=await sendWhatsAppOtp({},'+923001234567','123456');assert.equal(noWhatsAppConfig.ok,false);assert.equal(noWhatsAppConfig.configured,false);
 const encoded=await hashPassword('FixturePassphraseForTests!');assert.ok(encoded.startsWith('pbkdf2$600000$'));assert.equal(await verifyPassword('FixturePassphraseForTests!',encoded),true);assert.equal(await verifyPassword('wrong',encoded),false);
 const legacy=await bcrypt.hash('FixturePass123!',4);assert.equal(await verifyPassword('FixturePass123!',legacy),true);
 const jwt=await signToken({uid:42,tv:0},'unit-test-secret-at-least-32-characters');assert.equal((await verifyToken(jwt,'unit-test-secret-at-least-32-characters')).uid,42);assert.equal(await verifyToken(jwt,'wrong-secret'),null);
@@ -72,6 +74,8 @@ for(const path of legacyAuthPaths){
  assert.equal(disabled.status,410,`Expected legacy auth endpoint ${path} to be disabled`);
  assert.deepEqual(await disabled.json(),{error:"Google sign-in is required. Email and password authentication is disabled."});
 }
+authRow.data_json=JSON.stringify({name:'Admin Fixture',phoneVerified:false});const unverifiedSession=await authenticate(new Request('https://test.local/api/auth/me',{headers:{cookie:'__Host-rm_session='+await signToken({uid:47,tv:0},authEnv.JWT_SECRET)}}),authEnv);assert.equal(unverifiedSession,null);
+authRow.data_json=JSON.stringify({name:'Admin Fixture',phoneVerified:true});
 const adminJwt=await signToken({uid:47,tv:0},authEnv.JWT_SECRET);
 const adminMe=await handleAuth(new Request('https://test.local/api/auth/me',{headers:{cookie:'__Host-rm_session='+adminJwt}}),authEnv,'/api/auth/me');
 assert.equal((await adminMe.json()).isAdmin,true);
