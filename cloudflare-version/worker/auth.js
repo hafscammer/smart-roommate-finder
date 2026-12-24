@@ -48,8 +48,8 @@ async function finishOtp(db,env,challenge,request){
   const duplicate=await db.prepare("SELECT id FROM users WHERE lower(email)=? OR json_extract(data_json, '$.phone')=? LIMIT 1").bind(challenge.email.toLowerCase(),challenge.phone_e164).first();
   if(duplicate)return json({error:"This email or phone number is already registered. Sign in instead."},409);
   profile.phone=challenge.phone_e164;profile.phoneVerified=true;profile.googleSub=challenge.google_sub;profile.verified=1;
-  const id=Number((await db.prepare("SELECT COALESCE(MAX(id),0)+1 AS id FROM users").first()).id);
-  await db.prepare("INSERT INTO users(id,email,pass_hash,fails,lock_until,token_version,data_json) VALUES(?,?,?,0,0,0,?)").bind(id,challenge.email,"",JSON.stringify(profile)).run();
+  const inserted=await db.prepare("INSERT INTO users(email,pass_hash,fails,lock_until,token_version,data_json) VALUES(?,?,0,0,0,?)").bind(challenge.email,"",JSON.stringify(profile)).run();
+  const id=Number(inserted.meta?.last_row_id);if(!id)throw new Error("Could not create verified RoomieMatch account.");
   user={id,email:challenge.email,data_json:JSON.stringify(profile),token_version:0};
  }else{
   user=await db.prepare("SELECT id,email,token_version,data_json FROM users WHERE lower(email)=?").bind(challenge.email.toLowerCase()).first();
