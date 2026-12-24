@@ -18,6 +18,27 @@ The migration `0006_whatsapp_otp_auth.sql` adds:
 
 The delivery adapter in `worker/whatsapp.js` sends a Meta-approved authentication template through the WhatsApp Cloud API. It does not generate, store, or verify OTPs.
 
+
+Example template definition (create this in WhatsApp Manager or through the WhatsApp Business Account template API):
+
+```json
+{
+  "name": "roomiematch_login_code",
+  "language": "en_US",
+  "category": "AUTHENTICATION",
+  "components": [
+    { "type": "BODY", "add_security_recommendation": true },
+    { "type": "FOOTER", "code_expiration_minutes": 5 },
+    {
+      "type": "BUTTONS",
+      "buttons": [
+        { "type": "OTP", "otp_type": "COPY_CODE", "text": "Copy code" }
+      ]
+    }
+  ]
+}
+```
+
 ## Required Worker secrets
 
 Configure these only after creating a WhatsApp Business Platform account, registering a sender number, and approving an authentication template:
@@ -31,7 +52,7 @@ npx wrangler secret put WHATSAPP_OTP_TEMPLATE_LANGUAGE
 npx wrangler secret put OTP_PEPPER
 ```
 
-Use the current Graph API version supported by your Meta app. The authentication template must have a body variable for the code and a URL/copy-code OTP button compatible with the Cloud API request. Do not store access tokens or OTP peppers in source control or `wrangler.jsonc`.
+Use the current Graph API version supported by your Meta app. Create and get Meta approval for an `AUTHENTICATION` template with a `BODY` component (`add_security_recommendation: true`), a `FOOTER` with `code_expiration_minutes: 5`, and a `BUTTONS` component containing an OTP `COPY_CODE` button. Meta supplies the fixed authentication-message wording; the send request passes the generated code as the body parameter and again as the OTP button parameter. The adapter uses the Cloud API's `button` / `sub_type: url` / `index: 0` send format. Do not store access tokens or OTP peppers in source control or `wrangler.jsonc`.
 
 ## Security defaults
 
